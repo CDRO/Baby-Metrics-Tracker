@@ -10,7 +10,8 @@ of these data points, none of them mandatory:
 - a note
 
 The app shows a dashboard (daily rhythm, feeds, diapers, sleep, weight, temperature,
-height), a history, and exports CSV or JSON. The interface is in German.
+height), a history of all entries, a diary ("Tagebuch") that lists only the entries with a
+note, and exports CSV or JSON. The interface is in German.
 
 ## How it is built
 

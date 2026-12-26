@@ -144,6 +144,11 @@ textarea.inp{width:100%;resize:vertical;min-height:46px}
 .e-note{color:var(--ink-2);overflow-wrap:anywhere;white-space:pre-wrap;max-width:65ch}
 .dayhead{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:space-between}
 .empty{color:var(--ink-2);padding:12px 0;max-width:60ch}
+/* Tagebuch: die Bemerkung ist der Text, die Messwerte stehen klein darunter */
+.entry.journal .e-note{color:var(--ink);font-size:1.03rem;line-height:1.5}
+.entry.journal .chip{font-size:.8rem;padding:2px 8px;color:var(--ink-2)}
+.journal-sum{margin:0 2px}
+@media (max-width:420px){.tabs{gap:2px}.tabs a{font-size:.88rem;padding-inline:2px}}
 
 /* Dashboard */
 .tiles{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}

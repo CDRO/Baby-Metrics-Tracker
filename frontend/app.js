@@ -3,7 +3,7 @@
 const LS_KEY = 'babytagebuch.v1';
 const QUIET_FROM = 6, QUIET_TO = 21;           // Hinweise nur 06:00–21:00
 const DAY = 864e5;
-const VIEWS = ['erfassen', 'uebersicht', 'verlauf', 'daten'];
+const VIEWS = ['erfassen', 'uebersicht', 'verlauf', 'tagebuch', 'daten'];
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const WDL = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -69,6 +69,7 @@ const S = {
   view: 'erfassen',
   demo: false,
   histDays: 14,
+  journalDays: 30,
   tables: new Set(),
   localOk: true,
   remindedFor: 0,
@@ -388,7 +389,7 @@ function chip(text, color, icon) {
   c.append(text);
   return c;
 }
-function entryRow(e, withDay) {
+function entryRow(e, withDay, journal) {
   const chips = [];
   if (e.left) chips.push(chip('Links', '--c-left'));
   if (e.right) chips.push(chip('Rechts', '--c-right'));
@@ -401,7 +402,8 @@ function entryRow(e, withDay) {
   const time = h('time', { class: 'e-time', datetime: new Date(e.ts).toISOString() }, fmtTime(e.ts), withDay && h('small', { text: relDay(e.ts) }));
   let btn = null;
   if (!S.demo) { btn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Eintrag von ${relDay(e.ts)} ${fmtTime(e.ts)} bearbeiten`, title: 'Bearbeiten', onclick: () => startEdit(e.id) }); btn.innerHTML = PENCIL; }
-  return h('li', { class: 'entry' }, time, h('div', { class: 'e-body' }, chips.length ? h('div', { class: 'chips' }, chips) : null, e.note ? h('p', { class: 'e-note', text: e.note }) : null), btn);
+  const chipRow = chips.length ? h('div', { class: 'chips' }, chips) : null, note = e.note ? h('p', { class: 'e-note', text: e.note }) : null;
+  return h('li', { class: journal ? 'entry journal' : 'entry' }, time, h('div', { class: 'e-body' }, journal ? note : chipRow, journal ? chipRow : note), btn);
 }
 function lifeDay(ts) {
   if (!S.baby.birth || S.demo) return null;
@@ -447,6 +449,31 @@ function renderHistory() {
       h('ul', { class: 'entries' }, g.map(e => entryRow(e, false)))));
   }
   if (keys.length > S.histDays) out.push(h('button', { class: 'btn ghost', type: 'button', text: 'Ältere Einträge anzeigen', onclick: () => { S.histDays += 14; renderHistory(); } }));
+  box.replaceChildren(...out);
+}
+
+/* ---------- Tagebuch: nur Einträge mit Bemerkung ---------- */
+function renderJournal() {
+  const box = $('journal'), list = viewList().filter(e => e.note);
+  if (!list.length) {
+    box.replaceChildren(h('div', { class: 'card' }, h('h2', { text: 'Noch keine Bemerkungen' }),
+      h('p', { class: 'text muted', text: 'Hier steht später jeder Eintrag, zu dem du eine Bemerkung geschrieben hast – zum Nachlesen, wie die ersten Wochen waren.' }),
+      h('div', { class: 'btnrow' },
+        !S.demo && h('button', { class: 'btn sm', type: 'button', text: 'Bemerkung schreiben', onclick: () => { location.hash = '#erfassen'; setTimeout(() => $('f-note').focus(), 60); } }),
+        !S.demo && !realList().length && h('button', { class: 'btn sm ghost', type: 'button', text: 'Mit Beispieldaten ansehen', onclick: () => setDemo(true) }))));
+    return;
+  }
+  const groups = new Map();
+  for (const e of list) { const k = startOfDay(e.ts); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
+  const keys = [...groups.keys()];
+  const out = [h('p', { class: 'small muted journal-sum', text: `${list.length} ${list.length === 1 ? 'Bemerkung' : 'Bemerkungen'} an ${keys.length} ${keys.length === 1 ? 'Tag' : 'Tagen'}` })];
+  for (const k of keys.slice(0, S.journalDays)) {
+    const ld = lifeDay(k);
+    out.push(h('div', { class: 'card' },
+      h('div', { class: 'dayhead' }, h('h2', { text: fmtDayLong(k) }), ld ? h('span', { class: 'small muted', text: `Lebenstag ${ld}` }) : null),
+      h('ul', { class: 'entries' }, groups.get(k).map(e => entryRow(e, false, true)))));
+  }
+  if (keys.length > S.journalDays) out.push(h('button', { class: 'btn ghost', type: 'button', text: 'Ältere Bemerkungen anzeigen', onclick: () => { S.journalDays += 30; renderJournal(); } }));
   box.replaceChildren(...out);
 }
 
@@ -714,6 +741,7 @@ function makeDemo() {
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const out = [], now = Date.now(), today = startOfDay(now), N = 10, weights = { 0: 3420, 2: 3240, 4: 3290, 7: 3410, 9: 3530 };
   const blank = ts => ({ id: 'demo-' + out.length, ts, created: ts, updated: ts, deleted: false, left: false, right: false, urine: false, stool: false, sleep: null, temp: null, weight: null, height: null, note: '' });
+  const demoNotes = { 1: 'Zuhause angekommen. Erste Nacht im eigenen Bettchen.', 3: 'Hebammenbesuch, alles in Ordnung', 6: 'Unruhige Nacht, viel getragen. Am Morgen dafür lange geschlafen.', 8: 'Erstes Bad – hat es sichtlich genossen.' };
   let side = 0;
   for (let i = N - 1; i >= 0; i--) {
     const d0 = addDays(today, -i), idx = N - 1 - i;
@@ -737,7 +765,7 @@ function makeDemo() {
       if (weights[idx]) e.weight = weights[idx];
       if (idx === 0) e.height = 50;
       if (idx === 9) e.height = 51;
-      if (idx === 3) e.note = 'Hebammenbesuch, alles in Ordnung';
+      if (demoNotes[idx]) e.note = demoNotes[idx];
       out.push(e);
     }
   }
@@ -830,6 +858,7 @@ function renderNow() {
   if (S.view === 'erfassen') renderRecent();
   else if (S.view === 'uebersicht') renderDash();
   else if (S.view === 'verlauf') renderHistory();
+  else if (S.view === 'tagebuch') renderJournal();
   else renderData();
   setSyncPill();
 }
