@@ -1,0 +1,39 @@
+# Adds a Tailscale sidecar that serves the app over HTTPS inside your tailnet.
+# Use it together with docker-compose.yml:
+#
+#   cp example.env .env                                   # set POSTGRES_PASSWORD and TS_AUTHKEY
+#   cp tailscale/example.serve.json tailscale/serve.json
+#   docker compose -f docker-compose.yml -f docker-compose.tailscale.yml up -d --build
+#
+# The app then answers at https://<TS_HOSTNAME>.<your-tailnet>.ts.net and is no longer
+# published on a host port. MagicDNS and HTTPS certificates must be enabled in the
+# Tailscale admin console (DNS page).
+
+services:
+  tailscale:
+    image: tailscale/tailscale:stable
+    restart: unless-stopped
+    hostname: ${TS_HOSTNAME:-babytagebuch}
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:?Set TS_AUTHKEY in .env (copy example.env to .env)}
+      TS_HOSTNAME: ${TS_HOSTNAME:-babytagebuch}
+      TS_STATE_DIR: /var/lib/tailscale          # keeps the node identity across restarts
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_AUTH_ONCE: "true"                      # log in on first start only
+      TS_EXTRA_ARGS: ${TS_EXTRA_ARGS:-}
+      # Userspace networking is the image default, so no /dev/net/tun or extra capabilities are needed.
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - ./tailscale:/config:ro                  # the folder, not the file, so changes are picked up
+
+  app:
+    # The app shares the sidecar's network: Tailscale Serve reaches it on 127.0.0.1:8080,
+    # and the app still reaches the database by its service name.
+    network_mode: service:tailscale
+    ports: !reset []
+    depends_on:
+      tailscale:
+        condition: service_started
+
+volumes:
+  tailscale-state:

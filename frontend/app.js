@@ -1,438 +1,3 @@
-<!DOCTYPE html>
-<html lang="de">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Babytagebuch</title>
-<meta name="claude:search" content="Babytagebuch ist ein Tracker für die ersten Wochen mit einem Neugeborenen. Man erfasst Trinken (links, rechts), Ausscheidung (Urin, Stuhl), Schlaf (eingeschlafen, aufgewacht), Temperatur, Gewicht, Grösse und Bemerkungen mit grossen Schaltflächen, sieht eine Übersicht mit Tagesrhythmus und Verlaufskurven und exportiert die Daten als CSV oder JSON. Freundliches, abgerundetes Design in hellem Flieder mit Nachtmodus. Auch bekannt als Baby-Tracker, Stillprotokoll oder Windelprotokoll.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap" rel="stylesheet">
-<style>
-:root{
-  /* Layout: sticky header with four tabs; one column on phones, two columns from 900px.
-     Look: soft lilac morning sky, rounded cards, violet accent. Each data point keeps one fixed chart color. */
-  --bg:#f0f1fb; --card:#ffffff; --card-2:#f5f5fd; --ink:#23264a; --ink-2:#5b6088; --line:#dfe1f1;
-  --accent:#5a45d6; --accent-ink:#ffffff; --accent-soft:#ebe8fc; --accent-text:#4635b5;
-  --c-left:#257de0; --c-right:#f47230; --c-urine:#00b894; --c-stool:#f2a600; --c-measure:#6a4ce2; --c-sleep:#6a4ce2;
-  --grid:#e8e9f4; --axis:#c3c6dd; --night:rgba(35,38,74,.055);
-  --warn:#fbb315; --crit:#dc3c3d; --good:#0aac23;
-  --font-display:'Fredoka','Trebuchet MS',system-ui,sans-serif;
-  --font-body:'Nunito Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
-  --r:20px; --shadow:0 1px 2px rgba(35,38,74,.05),0 8px 24px rgba(35,38,74,.06);
-  color-scheme:light;
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#111327; --card:#1c1f3a; --card-2:#242849; --ink:#eceefb; --ink-2:#a4a9cf; --line:#31355f;
-    --accent:#9887ef; --accent-ink:#15172e; --accent-soft:#2c2c60; --accent-text:#bdb3fb;
-    --c-left:#338ced; --c-right:#e76624; --c-urine:#00a888; --c-stool:#d28e05; --c-measure:#9887ef; --c-sleep:#9887ef;
-    --grid:#2a2e52; --axis:#474c7a; --night:rgba(0,0,0,.24);
-    --shadow:none; color-scheme:dark;
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#111327; --card:#1c1f3a; --card-2:#242849; --ink:#eceefb; --ink-2:#a4a9cf; --line:#31355f;
-  --accent:#9887ef; --accent-ink:#15172e; --accent-soft:#2c2c60; --accent-text:#bdb3fb;
-  --c-left:#338ced; --c-right:#e76624; --c-urine:#00a888; --c-stool:#d28e05; --c-measure:#9887ef; --c-sleep:#9887ef;
-  --grid:#2a2e52; --axis:#474c7a; --night:rgba(0,0,0,.24);
-  --shadow:none; color-scheme:dark;
-}
-
-*,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.5 var(--font-body)}
-h1,h2,h3,p{margin:0}
-h1,h2,h3{font-family:var(--font-display);font-weight:600;text-wrap:balance;line-height:1.2}
-h2{font-size:1.3rem}
-h3{font-size:1.05rem}
-button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer}
-[hidden]{display:none!important}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:8px}
-.muted{color:var(--ink-2)}
-.small{font-size:.875rem}
-.num{font-variant-numeric:tabular-nums}
-
-/* Header */
-.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
-.top-in{max-width:1100px;margin:0 auto;padding:12px 16px 0;display:flex;flex-direction:column;gap:10px}
-.brand{display:flex;align-items:center;gap:12px;min-width:0}
-.logo{flex:none;width:42px;height:42px;border-radius:14px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
-.brand-txt{min-width:0;flex:1}
-.brand h1{font-size:1.3rem}
-.brand p{color:var(--ink-2);font-size:.875rem;overflow-wrap:anywhere}
-.brand-side{display:flex;align-items:center;gap:8px;flex:none}
-.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:.8rem;font-weight:600;color:var(--ink-2);white-space:nowrap}
-.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--axis)}
-.pill.ok::before{background:var(--good)}
-.pill.busy::before{background:var(--warn)}
-.pill.warn{color:var(--ink)}
-.pill.warn::before{background:var(--crit)}
-.tabs{display:flex;gap:4px}
-.tabs a{flex:1 1 0;text-align:center;padding:10px 4px;font:600 .98rem var(--font-display);color:var(--ink-2);text-decoration:none;border-radius:14px 14px 0 0;border-bottom:3px solid transparent}
-.tabs a:hover{color:var(--ink)}
-.tabs a[aria-current="page"]{color:var(--accent-text);border-bottom-color:var(--accent);background:var(--card)}
-.toasts{position:absolute;top:100%;left:0;right:0;display:grid;justify-items:center;gap:8px;padding:10px 16px;pointer-events:none}
-.toast{pointer-events:auto;display:flex;align-items:center;gap:12px;max-width:min(560px,100%);padding:10px 14px;border-radius:16px;background:var(--ink);color:var(--bg);box-shadow:0 10px 30px rgba(0,0,0,.25);font-weight:600;animation:drop .25s ease-out}
-.toast button{flex:none;border:0;border-radius:10px;padding:6px 12px;background:var(--bg);color:var(--ink);font-weight:700}
-@keyframes drop{from{transform:translateY(-8px);opacity:.4}to{transform:none;opacity:1}}
-
-/* Layout */
-main{max-width:1100px;margin:0 auto;padding:16px 16px 56px;display:flex;flex-direction:column;gap:16px}
-.view{display:flex;flex-direction:column;gap:16px}
-.card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
-.card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.cols{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
-@media (min-width:900px){.cols{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}}
-.banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-radius:16px;background:var(--accent-soft);color:var(--ink);font-weight:600}
-.banner .grow{flex:1 1 12rem}
-
-/* Buttons */
-.btn{border:0;border-radius:16px;padding:14px 22px;min-height:54px;background:var(--accent);color:var(--accent-ink);font:600 1.1rem var(--font-display);transition:transform .08s}
-.btn:active{transform:scale(.98)}
-.btn:disabled{background:var(--line);color:var(--ink-2);cursor:not-allowed}
-.btn.sm{min-height:42px;padding:8px 16px;font-size:.98rem;border-radius:13px}
-.btn.ghost{background:transparent;color:var(--accent-text);border:2px solid var(--line)}
-.btn.danger{background:transparent;color:var(--crit);border:2px solid var(--line)}
-.chipbtn{border:2px solid var(--line);background:var(--card-2);border-radius:999px;padding:6px 14px;min-height:40px;font-weight:700;font-size:.9rem;white-space:nowrap}
-.chipbtn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-text)}
-.when{flex:1 1 100%;display:flex;gap:8px;align-items:center;min-width:0}
-.when .inp{flex:1 1 0;min-width:0;padding-inline:8px;font-variant-numeric:tabular-nums}
-.when #f-date{flex-grow:1.38}
-@media (max-width:400px){.when{gap:6px}.when .inp{font-size:.92rem;padding-inline:7px}}
-.nowbtn{flex:none;width:46px;height:46px;border-radius:14px;border:2px solid var(--line);background:var(--card-2);color:var(--ink-2);display:grid;place-items:center}
-.nowbtn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-text)}
-.nowbtn.cta{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
-.icon-btn{flex:none;width:42px;height:42px;border-radius:12px;border:0;background:transparent;color:var(--ink-2);display:grid;place-items:center}
-.icon-btn:hover{background:var(--card-2);color:var(--ink)}
-
-/* Entry form */
-#entry-form{gap:10px}
-.frow{display:grid;gap:6px;grid-template-columns:minmax(0,1fr);padding-top:10px;border-top:1px solid var(--line)}
-.frow:first-of-type{border-top:0;padding-top:0}
-.flabel{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;font:600 1.02rem var(--font-display)}
-.flabel small{font:400 .82rem/1.35 var(--font-body);color:var(--ink-2)}
-.fctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
-.tog{flex:1 1 7rem;display:flex;align-items:center;gap:10px;min-height:50px;padding:8px 14px;border-radius:16px;border:2px solid var(--line);background:var(--card-2);font:600 1.1rem var(--font-display);text-align:left;transition:transform .08s}
-.tog:active{transform:scale(.98)}
-.tog .dot{flex:none;width:14px;height:14px;border-radius:50%;background:var(--c)}
-.tog .dot.sq{border-radius:3px}
-.tog .ico{display:grid;place-items:center;color:var(--c)}
-.tog .dot.di{border-radius:2px;transform:rotate(45deg) scale(.85)}
-.tog .check{margin-left:auto;flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;color:transparent}
-.tog[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
-.tog[aria-pressed="true"] .check{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.inp{min-height:46px;padding:8px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card-2);min-width:0}
-.inp:focus{outline:none;border-color:var(--accent)}
-.inp.bad{border-color:var(--crit)}
-.inp.numf{width:7.5rem;text-align:right;font-weight:700;font-size:1.1rem;font-variant-numeric:tabular-nums}
-textarea.inp{width:100%;resize:vertical;min-height:46px}
-.meas{flex:1 1 100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.mfield{display:grid;gap:2px;font-size:.8rem;font-weight:700;color:var(--ink-2);min-width:0}
-.mwrap{position:relative;display:block}
-.mwrap .inp{width:100%;padding:8px 2.3rem 8px 8px;color:var(--ink)}
-.mwrap .unit{position:absolute;right:9px;top:50%;transform:translateY(-50%);pointer-events:none;font-size:.88rem}
-.unit{font-weight:700;color:var(--ink-2)}
-.err{flex-basis:100%;color:var(--crit);font-size:.875rem;font-weight:600}
-.hint{flex-basis:100%;color:var(--ink-2);font-size:.875rem}
-/* Speichern bleibt am unteren Bildrand stehen, solange das Formular zu sehen ist */
-.save-row{position:sticky;bottom:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:0 -18px -18px;padding:12px 18px 14px;background:var(--card);border-top:1px solid var(--line);border-radius:0 0 var(--r) var(--r);box-shadow:0 -8px 16px -12px rgba(35,38,74,.35)}
-.save-row .hint{font-size:.82rem;line-height:1.3}
-.save-row .btn:first-child{flex:1 1 14rem}
-
-/* Entry lists */
-.entries{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-.entry{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
-.entry:first-child{border-top:0}
-.e-time{flex:none;width:4.6rem;font-weight:700;font-variant-numeric:tabular-nums;padding-top:3px}
-.e-time small{display:block;font-weight:400;color:var(--ink-2);font-size:.78rem}
-.e-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:var(--card-2);border:1px solid var(--line);font-size:.875rem;font-weight:600;white-space:nowrap}
-.chip i{width:9px;height:9px;border-radius:50%;background:var(--c)}
-.chip svg{width:14px;height:14px;color:var(--c-sleep)}
-.e-note{color:var(--ink-2);overflow-wrap:anywhere;white-space:pre-wrap;max-width:65ch}
-.dayhead{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:space-between}
-.empty{color:var(--ink-2);padding:12px 0;max-width:60ch}
-
-/* Dashboard */
-.tiles{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
-@media (min-width:720px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.tile{background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:14px 16px;display:flex;flex-direction:column;gap:2px;min-width:0}
-.tile .t-label{font-size:.82rem;font-weight:700;color:var(--ink-2)}
-.tile .t-val{font-size:1.55rem;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
-.tile .t-val small{font-size:.95rem;font-weight:600;color:var(--ink-2)}
-.tile .t-sub{font-size:.84rem;color:var(--ink-2)}
-.state{align-self:flex-start;display:inline-flex;align-items:center;gap:5px;margin-top:4px;padding:2px 9px;border-radius:999px;font-size:.78rem;font-weight:700;border:1.5px solid var(--warn);color:var(--ink)}
-.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.charts{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
-@media (min-width:900px){.charts{grid-template-columns:repeat(2,minmax(0,1fr))}.charts .wide{grid-column:1/-1}}
-figure.chart{margin:0}
-.chart .card-head{flex-wrap:nowrap}
-.chart .card-head>div{flex:1;min-width:0}
-.chart .card-head .chipbtn{flex:none}
-.chart .sub{color:var(--ink-2);font-size:.875rem;max-width:60ch}
-.demo-tag{display:none;font:700 .72rem var(--font-body);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-left:8px;vertical-align:middle}
-body.demo .demo-tag{display:inline-block}
-.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.875rem;color:var(--ink-2)}
-.legend span{display:inline-flex;align-items:center;gap:6px}
-.legend i{width:11px;height:11px;border-radius:3px;background:var(--c)}
-.legend i.ci{border-radius:50%}
-.legend i.di{transform:rotate(45deg) scale(.85);border-radius:2px}
-.legend i.bar{width:18px;height:9px;opacity:.45}
-.legend i.nt{background:var(--night);border:1px solid var(--line)}
-.plot{min-width:0}
-.plot svg{display:block;width:100%;height:auto;overflow:visible}
-.plot svg:focus{outline:none}
-.plot svg:focus-visible{outline:3px solid var(--accent);outline-offset:4px;border-radius:8px}
-.grid{stroke:var(--grid);stroke-width:1}
-.axis{stroke:var(--axis);stroke-width:1}
-.tick{fill:var(--ink-2);font:400 11px var(--font-body);font-variant-numeric:tabular-nums}
-.dl{fill:var(--ink);font:700 12px var(--font-body)}
-.rowlab{fill:var(--ink-2);font:600 11.5px var(--font-body);font-variant-numeric:tabular-nums}
-.col{outline:none}
-.col:hover path,.col:focus path{filter:brightness(1.15)}
-.col:focus-visible rect{stroke:var(--accent);stroke-width:2}
-.band{fill:var(--ink-2);opacity:.1}
-.line{fill:none;stroke:var(--c-measure);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-.dotm{fill:var(--c-measure);stroke:var(--card);stroke-width:2}
-.cross{stroke:var(--axis);stroke-width:1}
-.hot{fill:none;stroke:var(--ink);stroke-width:2}
-.nightz{fill:var(--night)}
-.sleepbar{fill:var(--c-sleep);opacity:.32}
-.mk{stroke:var(--card);stroke-width:1.5}
-.tablewrap{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:.875rem}
-th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--ink-2);font-weight:700;white-space:nowrap}
-td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-#tip{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 12px;font-size:.84rem;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:260px}
-#tip .tip-t{font-weight:600;opacity:.8;margin-bottom:2px}
-#tip .tip-r{display:flex;align-items:center;gap:7px}
-#tip .key{width:12px;height:3px;border-radius:2px;background:var(--c)}
-#tip strong{font-variant-numeric:tabular-nums}
-
-/* Settings */
-.set{display:grid;gap:14px}
-.set label.field{display:grid;gap:4px;font-weight:700}
-.set .inp{width:100%;max-width:22rem;font-weight:400}
-.checkrow{display:flex;gap:12px;align-items:flex-start;font-weight:600}
-.checkrow input{width:22px;height:22px;margin-top:2px;accent-color:var(--accent);flex:none}
-.btnrow{display:flex;flex-wrap:wrap;gap:10px}
-#export-fallback{width:100%;min-height:140px;font:400 .8rem ui-monospace,Menlo,Consolas,monospace}
-p.text{max-width:65ch}
-
-@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
-
-<header class="top">
-  <div class="top-in">
-    <div class="brand">
-      <div class="logo" aria-hidden="true">
-        <svg width="26" height="26" viewBox="0 0 26 26" fill="currentColor"><path d="M17.5 3.2a10.3 10.3 0 1 0 5.6 15.6A8.6 8.6 0 0 1 17.5 3.2z"/><circle cx="20.6" cy="7.4" r="1.5"/><circle cx="23.4" cy="12.2" r="1"/></svg>
-      </div>
-      <div class="brand-txt">
-        <h1>Babytagebuch</h1>
-        <p id="brand-sub">Die ersten Wochen</p>
-      </div>
-      <div class="brand-side">
-        <span id="sync" class="pill" title="">Nur dieses Gerät</span>
-        <claude-people></claude-people>
-        <claude-share></claude-share>
-      </div>
-    </div>
-    <nav class="tabs" aria-label="Ansichten">
-      <a href="#erfassen" data-v="erfassen">Erfassen</a>
-      <a href="#uebersicht" data-v="uebersicht">Übersicht</a>
-      <a href="#verlauf" data-v="verlauf">Verlauf</a>
-      <a href="#daten" data-v="daten">Daten</a>
-    </nav>
-  </div>
-  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
-</header>
-
-<main>
-  <div class="banner" id="demo-banner" hidden>
-    <span class="grow">Du siehst Beispieldaten. Nichts davon wird gespeichert.</span>
-    <button class="btn sm" id="demo-off" type="button">Beispieldaten beenden</button>
-  </div>
-
-  <!-- Erfassen -->
-  <section class="view" id="view-erfassen" aria-label="Erfassen">
-    <div class="banner" id="remind" hidden><span class="grow" id="remind-txt"></span></div>
-    <div class="cols">
-      <form class="card" id="entry-form" novalidate>
-        <div class="card-head">
-          <h2 id="form-title">Neuer Eintrag</h2>
-          <p class="muted small">Alle Werte freiwillig, mindestens einer.</p>
-        </div>
-
-        <div class="frow">
-          <div class="flabel">Wann<small id="h-time"></small></div>
-          <div class="fctl">
-            <div class="when">
-              <input class="inp" type="date" id="f-date" aria-label="Datum">
-              <input class="inp" type="time" id="f-time" aria-label="Uhrzeit">
-              <button class="nowbtn" type="button" id="t-now" aria-pressed="true" aria-label="Jetzt: Datum und Uhrzeit auf jetzt setzen" title="Jetzt"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.3L3 8"/><path d="M3 3v5h5"/><path d="M12 7.5V12l3 2"/></svg></button>
-            </div>
-            <div class="err" id="e-time" hidden></div>
-          </div>
-        </div>
-
-        <div class="frow">
-          <div class="flabel">Trinken<small id="h-feed"></small></div>
-          <div class="fctl">
-            <button class="tog" type="button" id="t-left" aria-pressed="false" style="--c:var(--c-left)"><span class="dot"></span>Links<span class="check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l2.8 2.8L11 4.5"/></svg></span></button>
-            <button class="tog" type="button" id="t-right" aria-pressed="false" style="--c:var(--c-right)"><span class="dot"></span>Rechts<span class="check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l2.8 2.8L11 4.5"/></svg></span></button>
-          </div>
-        </div>
-
-        <div class="frow">
-          <div class="flabel">Ausscheidung<small id="h-diaper"></small></div>
-          <div class="fctl">
-            <button class="tog" type="button" id="t-urine" aria-pressed="false" style="--c:var(--c-urine)"><span class="dot sq"></span>Urin<span class="check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l2.8 2.8L11 4.5"/></svg></span></button>
-            <button class="tog" type="button" id="t-stool" aria-pressed="false" style="--c:var(--c-stool)"><span class="dot di"></span>Stuhl<span class="check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l2.8 2.8L11 4.5"/></svg></span></button>
-          </div>
-        </div>
-
-        <div class="frow">
-          <div class="flabel">Schlaf<small id="h-sleep"></small></div>
-          <div class="fctl">
-            <button class="tog" type="button" id="t-sleep-start" aria-pressed="false" aria-label="Eingeschlafen" title="Eingeschlafen" style="--c:var(--c-sleep)"><span class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg></span><span class="check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l2.8 2.8L11 4.5"/></svg></span></button>
-            <button class="tog" type="button" id="t-sleep-end" aria-pressed="false" aria-label="Aufgewacht" title="Aufgewacht" style="--c:var(--c-sleep)"><span class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" stroke="none"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5" fill="none"/></svg></span><span class="check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l2.8 2.8L11 4.5"/></svg></span></button>
-          </div>
-        </div>
-
-        <div class="frow">
-          <div class="flabel">Messwerte<small id="h-meas"></small></div>
-          <div class="fctl">
-            <div class="meas">
-              <label class="mfield" for="f-temp"><span>Temperatur</span><span class="mwrap"><input class="inp numf" id="f-temp" type="text" inputmode="decimal" autocomplete="off" placeholder="37.0"><span class="unit">°C</span></span></label>
-              <label class="mfield" for="f-weight"><span>Gewicht</span><span class="mwrap"><input class="inp numf" id="f-weight" type="text" inputmode="numeric" autocomplete="off" placeholder="3450"><span class="unit">g</span></span></label>
-              <label class="mfield" for="f-height"><span>Grösse</span><span class="mwrap"><input class="inp numf" id="f-height" type="text" inputmode="decimal" autocomplete="off" placeholder="51"><span class="unit">cm</span></span></label>
-            </div>
-            <div class="err" id="e-temp" hidden></div>
-            <div class="err" id="e-weight" hidden></div>
-            <div class="err" id="e-height" hidden></div>
-          </div>
-        </div>
-
-        <div class="frow">
-          <label class="flabel" for="f-note">Bemerkung</label>
-          <div class="fctl">
-            <textarea class="inp" id="f-note" rows="1" maxlength="2000" placeholder="z. B. unruhig, Hebammenbesuch, Bäuerchen"></textarea>
-          </div>
-        </div>
-
-        <div class="save-row">
-          <button class="btn" type="submit" id="save" disabled>Eintrag speichern</button>
-          <button class="btn sm ghost" type="button" id="cancel-edit" hidden>Abbrechen</button>
-          <button class="btn sm danger" type="button" id="delete-edit" hidden>Löschen</button>
-          <div class="hint" id="save-hint">Wähle mindestens einen Wert, dann kannst du speichern.</div>
-        </div>
-      </form>
-
-      <div class="card">
-        <div class="card-head">
-          <h2>Letzte Einträge</h2>
-          <a class="small" href="#verlauf" style="color:var(--accent-text);font-weight:700">Ganzer Verlauf</a>
-        </div>
-        <ul class="entries" id="recent"></ul>
-      </div>
-    </div>
-  </section>
-
-  <!-- Übersicht -->
-  <section class="view" id="view-uebersicht" aria-label="Übersicht" hidden>
-    <div class="card" id="dash-empty" hidden>
-      <h2>Noch keine Einträge</h2>
-      <p class="text muted">Sobald du den ersten Eintrag speicherst, erscheinen hier der Tagesrhythmus mit Schlafphasen und die Kurven für Gewicht, Temperatur und Grösse.</p>
-      <div class="btnrow">
-        <a class="btn sm" href="#erfassen" style="text-decoration:none;display:inline-flex;align-items:center">Ersten Eintrag erfassen</a>
-        <button class="btn sm ghost" type="button" data-demo-on>Mit Beispieldaten ansehen</button>
-      </div>
-    </div>
-    <div id="dash" class="view">
-      <div class="tiles" id="tiles"></div>
-      <div class="filters" role="group" aria-label="Zeitraum der Diagramme">
-        <span class="small muted" style="font-weight:700">Zeitraum</span>
-        <button class="chipbtn" type="button" data-range="7">7 Tage</button>
-        <button class="chipbtn" type="button" data-range="14">14 Tage</button>
-        <button class="chipbtn" type="button" data-range="30">30 Tage</button>
-        <button class="chipbtn" type="button" data-range="0">Alles</button>
-      </div>
-      <div class="charts" id="charts"></div>
-    </div>
-  </section>
-
-  <!-- Verlauf -->
-  <section class="view" id="view-verlauf" aria-label="Verlauf" hidden>
-    <div id="history" class="view"></div>
-  </section>
-
-  <!-- Daten -->
-  <section class="view" id="view-daten" aria-label="Daten" hidden>
-    <div class="cols">
-      <div class="card">
-        <h2>Export</h2>
-        <p class="text muted" id="export-info"></p>
-        <div class="btnrow">
-          <button class="btn sm" type="button" id="dl-csv" hidden>CSV herunterladen</button>
-          <button class="btn sm" type="button" id="dl-json" hidden>JSON herunterladen</button>
-          <button class="btn sm ghost" type="button" id="cp-csv">CSV kopieren</button>
-          <button class="btn sm ghost" type="button" id="cp-json">JSON kopieren</button>
-        </div>
-        <p class="small muted text">CSV öffnet sich in Excel oder Numbers, eine Zeile pro Eintrag. JSON ist die vollständige Sicherung und lässt sich hier wieder einlesen.</p>
-        <textarea class="inp" id="export-fallback" readonly hidden aria-label="Exportierte Daten zum Kopieren"></textarea>
-        <h3>Sicherung einlesen</h3>
-        <p class="small muted text">Wähle eine JSON-Datei aus einem früheren Export. Vorhandene Einträge bleiben erhalten.</p>
-        <input class="inp" type="file" id="import-file" accept=".json,application/json" aria-label="JSON-Sicherung auswählen">
-      </div>
-
-      <div class="card">
-        <h2>Baby</h2>
-        <div class="set">
-          <label class="field" for="b-name">Name (freiwillig)
-            <input class="inp" id="b-name" type="text" maxlength="40" autocomplete="off">
-          </label>
-          <label class="field" for="b-birth">Geburtsdatum (freiwillig)
-            <input class="inp" id="b-birth" type="date">
-          </label>
-          <p class="small muted text">Mit dem Geburtsdatum zeigt das Tagebuch den Lebenstag an.</p>
-        </div>
-
-        <h2>Hinweise</h2>
-        <div class="set">
-          <p class="small muted text">Hinweise kommen nur zwischen 06:00 und 21:00 Uhr und nur, solange das Tagebuch geöffnet ist.</p>
-          <label class="checkrow"><input type="checkbox" id="p-entry"><span>Hinweis, wenn ein Eintrag gemacht wurde<br><span class="small muted" style="font-weight:400">auch für Einträge von einem anderen Gerät</span></span></label>
-          <label class="field" for="p-remind">Erinnern, wenn länger kein Eintrag gemacht wurde
-            <select class="inp" id="p-remind">
-              <option value="0">Aus</option>
-              <option value="2">nach 2 Stunden</option>
-              <option value="3">nach 3 Stunden</option>
-              <option value="4">nach 4 Stunden</option>
-            </select>
-          </label>
-          <label class="checkrow"><input type="checkbox" id="p-sound"><span>Leiser Ton beim Hinweis</span></label>
-          <div>
-            <button class="btn sm ghost" type="button" id="p-system" hidden>Systembenachrichtigungen erlauben</button>
-            <p class="small muted text" id="p-system-info"></p>
-          </div>
-        </div>
-
-        <h2>Speicher</h2>
-        <p class="small muted text" id="storage-info"></p>
-      </div>
-    </div>
-  </section>
-</main>
-
-<div id="tip" hidden></div>
-
-<script>
 'use strict';
 /* ---------- helpers ---------- */
 const LS_KEY = 'babytagebuch.v1';
@@ -507,15 +72,16 @@ const S = {
   tables: new Set(),
   localOk: true,
   remindedFor: 0,
+  rev: 0,                  // Stand des Servers, bis zu dem dieser Browser abgeglichen ist
+  server: '',              // Kennung der Server-Datenbank; ändert sie sich, wird alles neu hochgeladen
 };
 let DEMO = [];
 let listCache = null;
 
-function clean(r, id, bucket) {
-  const ts = +r.ts;
+function clean(r, id) {
+  const ts = Math.round(+r.ts);
   return {
-    id, b: typeof r.b === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.b) ? r.b : (bucket || dayKey(+r.created || ts)),
-    ts, created: +r.created || ts, updated: +r.updated || 0, deleted: !!r.deleted,
+    id, ts, created: Math.round(+r.created) || ts, updated: Math.round(+r.updated) || 0, deleted: !!r.deleted,
     left: !!r.left, right: !!r.right, urine: !!r.urine, stool: !!r.stool,
     sleep: r.sleep === 'start' || r.sleep === 'end' ? r.sleep : null,
     temp: numOrNull(r.temp), weight: numOrNull(r.weight), height: numOrNull(r.height),
@@ -532,11 +98,13 @@ function loadLocal() {
     if (d.baby) S.baby = { name: String(d.baby.name || ''), birth: String(d.baby.birth || ''), updated: +d.baby.updated || 0 };
     S.babyPending = !!d.babyPending;
     Object.assign(S.prefs, d.prefs || {});
+    S.rev = +d.rev || 0; S.server = String(d.server || '');
+    if (!S.rev) for (const id of S.entries.keys()) S.pending.add(id);   // noch nie abgeglichen: alles hochladen
   } catch { S.localOk = false; }
 }
 function saveLocal() {
   try {
-    localStorage.setItem(LS_KEY, JSON.stringify({ v: 1, entries: [...S.entries.values()], pending: [...S.pending], baby: S.baby, babyPending: S.babyPending, prefs: S.prefs }));
+    localStorage.setItem(LS_KEY, JSON.stringify({ v: 1, entries: [...S.entries.values()], pending: [...S.pending], baby: S.baby, babyPending: S.babyPending, prefs: S.prefs, rev: S.rev, server: S.server }));
     S.localOk = true;
   } catch { S.localOk = false; }
 }
@@ -569,127 +137,90 @@ function putEntries(list) {
   for (const e of list) { S.entries.set(e.id, e); S.pending.add(e.id); }
   listCache = null;
   saveLocal();
-  flush();
+  sync();
   render();
 }
 
-/* ---------- sync (gleicher Stand auf Handy und Computer) ---------- */
-const Sync = { db: null, ready: false, busy: false, dead: false, writable: true, failed: false, invalid: 0, known: new Set(), slow: false, retry: 0 };
+/* ---------- Abgleich mit dem Server ----------
+   Der Browser ist die erste Ablage: jeder Eintrag steht sofort im localStorage und in S.pending.
+   sync() schickt alles Wartende an POST api/sync und holt, was sich seit dem Stand S.rev auf dem
+   Server geändert hat. Ohne Verbindung bleibt alles im Browser und wird später nachgetragen. */
+const Sync = { busy: false, again: false, online: null, first: true };
+const SYNC_EVERY = 15000, SYNC_CHUNK = 500;
+
 function setSyncPill() {
-  const el = $('sync');
-  let txt = 'Nur dieses Gerät', cls = '', title = 'Die Einträge liegen im Speicher dieses Browsers.';
-  if (Sync.db && !Sync.dead) {
-    if (!Sync.writable) { txt = 'Nur lesen'; cls = 'warn'; title = 'Neue Einträge bleiben auf diesem Gerät, weil du hier keine Schreibrechte hast.'; }
-    else if (!Sync.ready) { txt = Sync.slow ? 'Nicht erreichbar' : 'Verbinde…'; cls = Sync.slow ? 'warn' : 'busy'; title = 'Der gemeinsame Speicher antwortet noch nicht. Einträge werden auf diesem Gerät gesichert und später nachgetragen.'; }
-    else if (S.pending.size || S.babyPending) { txt = Sync.failed ? 'Wird nachgetragen' : 'Sichert…'; cls = 'busy'; title = 'Einträge sind auf diesem Gerät gesichert und werden mit deinen anderen Geräten abgeglichen.'; }
-    else { txt = 'Gesichert'; cls = 'ok'; title = 'Alle Einträge sind gesichert und auf deinen Geräten gleich.'; }
-  } else if (!S.localOk) { txt = 'Speicher gesperrt'; cls = 'warn'; title = 'Dieser Browser lässt kein Speichern zu. Einträge gehen beim Schliessen verloren.'; }
+  const el = $('sync'), open = S.pending.size + (S.babyPending ? 1 : 0);
+  let txt, cls, title;
+  if (Sync.online === null) { txt = 'Verbinde…'; cls = 'busy'; title = 'Der Server wird gesucht. Einträge sind bereits in diesem Browser gesichert.'; }
+  else if (!Sync.online) { txt = open ? `Offline · ${open} offen` : 'Offline'; cls = 'warn'; title = 'Der Server ist nicht erreichbar. Einträge bleiben in diesem Browser und werden nachgetragen, sobald die Verbindung zurück ist.'; }
+  else if (open) { txt = 'Sichert…'; cls = 'busy'; title = 'Einträge sind in diesem Browser gesichert und werden gerade an den Server geschickt.'; }
+  else { txt = 'Gesichert'; cls = 'ok'; title = 'Alle Einträge sind auf dem Server gespeichert. Eine Kopie liegt zur Sicherheit in diesem Browser.'; }
+  if (!S.localOk) title += ' Achtung: Dieser Browser lässt kein lokales Speichern zu, ohne Verbindung gehen Einträge beim Schliessen verloren.';
   el.textContent = txt; el.className = 'pill ' + cls; el.title = title;
   const info = $('storage-info');
-  if (info) info.textContent = title + (Sync.db && !Sync.dead && Sync.writable ? ' Öffne das Tagebuch auf dem Handy und am Computer mit demselben Konto, dann siehst du überall dieselben Einträge.' : '');
+  if (info) info.textContent = title;
 }
-async function initSync() {
-  setSyncPill();
-  if (!window.claude || typeof window.claude.use !== 'function') return;
-  let db = null;
-  try { db = await window.claude.use('db'); } catch {}
-  if (!db) return;
-  Sync.db = db; setSyncPill();
-  const timer = setTimeout(() => { if (!Sync.ready) { Sync.slow = true; setSyncPill(); } }, 10000);
+async function sync() {
+  if (Sync.busy) { Sync.again = true; return; }
+  Sync.busy = true; Sync.again = false;
+  const ids = [...S.pending].filter(id => S.entries.has(id)).slice(0, SYNC_CHUNK);
+  const sent = new Map(ids.map(id => [id, S.entries.get(id).updated]));
+  const body = { since: S.rev, entries: ids.map(id => S.entries.get(id)) };
+  const babySent = S.babyPending ? S.baby.updated : 0;
+  if (S.babyPending) body.baby = S.baby;
+  const ctl = new AbortController(), kill = setTimeout(() => ctl.abort(), 12000);
+  let progress = false;
   try {
-    db.collection('days').onSnapshot(snap => {
-      const wasReady = Sync.ready;
-      onDays(snap, wasReady);
-      if (!snap.metadata.fromCache) { clearTimeout(timer); Sync.ready = true; Sync.slow = false; flush(); }
-      setSyncPill();
-    }, () => { clearTimeout(timer); Sync.dead = true; setSyncPill(); });
-    db.doc('meta/baby').onSnapshot(snap => {
-      if (!snap.exists || S.babyPending) return;
-      const d = snap.data() || {};
-      if ((+d.updated || 0) > S.baby.updated) {
-        S.baby = { name: String(d.name || '').slice(0, 40), birth: /^\d{4}-\d{2}-\d{2}$/.test(d.birth) ? d.birth : '', updated: +d.updated };
-        saveLocal(); fillSettings(); render();
-      }
-    }, () => {});
-  } catch { Sync.dead = true; setSyncPill(); }
+    const res = await fetch('api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store', signal: ctl.signal });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const before = S.pending.size;
+    applySync(await res.json(), sent, babySent);
+    progress = S.pending.size < before;
+    Sync.online = true;
+  } catch { Sync.online = false; }
+  clearTimeout(kill);
+  Sync.busy = false;
+  saveLocal(); setSyncPill();
+  if (Sync.online && (Sync.again || (progress && S.pending.size))) setTimeout(sync, 50);
 }
-function onDays(snap, wasReady) {
-  const confirmed = !snap.metadata.fromCache;
-  const seen = new Set(), fresh = [];
+function applySync(d, sent, babySent) {
+  if (!d || typeof d.rev !== 'number' || typeof d.server !== 'string') throw new Error('unexpected answer');
+  if (S.server && d.server !== S.server || d.rev < S.rev) {
+    // Die Datenbank ist neu oder wurde zurückgesetzt: die Kopie im Browser wieder vollständig hochladen.
+    S.server = d.server; S.rev = 0;
+    for (const id of S.entries.keys()) S.pending.add(id);
+    if (S.baby.updated) S.babyPending = true;
+    Sync.again = true;
+    return;
+  }
+  S.server = d.server;
+  const rejected = new Set(Array.isArray(d.rejected) ? d.rejected : []);
+  for (const [id, upd] of sent) { const cur = S.entries.get(id); if (rejected.has(id) || (cur && cur.updated === upd)) S.pending.delete(id); }
+  const fresh = [];
   let changed = false;
-  if (confirmed) Sync.known = new Set(snap.docs.map(d => d.id));
-  for (const doc of snap.docs) {
-    const map = (doc.data() || {}).e;
-    if (!map || typeof map !== 'object') continue;
-    for (const id in map) {
-      const r = map[id];
-      if (!r || typeof r !== 'object' || !isFinite(+r.ts)) continue;
-      seen.add(id);
-      if (S.pending.has(id)) continue;                    // lokale Änderung gewinnt, bis sie gesichert ist
-      const l = S.entries.get(id);
-      if (!l || (+r.updated || 0) > (l.updated || 0)) {
-        const e = clean(r, id, doc.id);
-        S.entries.set(id, e); changed = true;
-        if (!l && !e.deleted) fresh.push(e);
-      }
+  for (const r of d.entries || []) {
+    if (!r || typeof r.id !== 'string' || !isFinite(+r.ts) || S.pending.has(r.id)) continue;   // lokale Änderung gewinnt, bis sie gesichert ist
+    const l = S.entries.get(r.id);
+    if (!l || (+r.updated || 0) > (l.updated || 0)) {
+      const e = clean(r, r.id);
+      S.entries.set(e.id, e); changed = true;
+      if (!l && !e.deleted) fresh.push(e);
     }
   }
-  if (confirmed) for (const [id] of S.entries) if (!seen.has(id) && !S.pending.has(id)) { S.pending.add(id); changed = true; }
+  if (babySent && S.baby.updated === babySent) S.babyPending = false;
+  if (d.baby && !S.babyPending && (+d.baby.updated || 0) > S.baby.updated) {
+    S.baby = { name: String(d.baby.name || '').slice(0, 40), birth: /^\d{4}-\d{2}-\d{2}$/.test(d.baby.birth) ? d.baby.birth : '', updated: +d.baby.updated };
+    fillSettings(); changed = true;
+  }
+  S.rev = d.rev;
+  const first = Sync.first; Sync.first = false;
+  if (rejected.size) toast(`${rejected.size} ${rejected.size === 1 ? 'Eintrag wurde' : 'Einträge wurden'} vom Server nicht angenommen und ${rejected.size === 1 ? 'bleibt' : 'bleiben'} nur in diesem Browser.`);
   if (!changed) return;
-  listCache = null; saveLocal(); render();
-  if (wasReady && S.prefs.onEntry) {
-    const recent = fresh.filter(e => Date.now() - e.created < 15 * 6e4);
-    if (recent.length && inWindow()) {
-      const e = recent[0];
-      toast(`Neuer Eintrag von einem anderen Gerät: ${fmtTime(e.ts)} · ${describe(e)}`);
-      notify('Neuer Eintrag im Babytagebuch', `${fmtTime(e.ts)} · ${describe(e)}`);
-    }
+  listCache = null; render();
+  if (!first && S.prefs.onEntry && inWindow()) {
+    const e = fresh.find(x => Date.now() - x.created < 15 * 6e4);
+    if (e) { toast(`Neuer Eintrag von einem anderen Gerät: ${fmtTime(e.ts)} · ${describe(e)}`); notify('Neuer Eintrag im Babytagebuch', `${fmtTime(e.ts)} · ${describe(e)}`); }
   }
-}
-async function flush() {
-  if (!Sync.db || !Sync.ready || Sync.dead || !Sync.writable || Sync.busy) return setSyncPill();
-  if (!S.pending.size && !S.babyPending) { Sync.failed = false; return setSyncPill(); }
-  Sync.busy = true; setSyncPill();
-  let failed = false;
-  try {
-    const groups = new Map();
-    for (const id of [...S.pending]) {
-      const e = S.entries.get(id);
-      if (!e) { S.pending.delete(id); continue; }
-      if (!groups.has(e.b)) groups.set(e.b, {});
-      groups.get(e.b)[id] = e;
-    }
-    for (const [b, map] of groups) {
-      const ref = Sync.db.doc('days/' + b);
-      const body = { e: JSON.parse(JSON.stringify(map)) };
-      const sent = Object.keys(map).map(id => [id, map[id].updated]);
-      try {
-        let exists = Sync.known.has(b);
-        if (!exists) {
-          const snap = await ref.get();
-          if (snap.exists) exists = true;
-          else if (snap.metadata && snap.metadata.fromCache) throw { code: 'unavailable' };
-        }
-        if (exists) await ref.update(body); else await ref.set(body);
-        Sync.known.add(b); Sync.invalid = 0;
-        for (const [id, upd] of sent) { const cur = S.entries.get(id); if (cur && cur.updated === upd) S.pending.delete(id); }
-      } catch (err) {
-        failed = true;
-        const code = err && err.code;
-        if (code === 'invalid_argument') { Sync.known.delete(b); if (++Sync.invalid >= 3) Sync.writable = false; }
-        else if (code === 'quota_exceeded') { Sync.writable = false; toast('Der gemeinsame Speicher ist voll. Neue Einträge bleiben auf diesem Gerät. Exportiere die Daten unter «Daten».'); }
-        else if (code === 'revoked' || code === 'not_granted') Sync.dead = true;
-      }
-    }
-    if (S.babyPending && Sync.writable && !Sync.dead) {
-      try { const sentAt = S.baby.updated; await Sync.db.doc('meta/baby').set({ name: S.baby.name, birth: S.baby.birth, updated: sentAt }); if (S.baby.updated === sentAt) S.babyPending = false; }
-      catch { failed = true; }
-    }
-  } finally { Sync.busy = false; saveLocal(); }
-  Sync.failed = failed;
-  setSyncPill();
-  if (failed) { clearTimeout(Sync.retry); Sync.retry = setTimeout(flush, 20000); }
-  else if (S.pending.size || S.babyPending) flush();
 }
 
 /* ---------- Hinweise ---------- */
@@ -813,7 +344,7 @@ function saveEntry() {
   const old = S.editId ? S.entries.get(S.editId) : null;
   const e = old
     ? { ...old, ...r.v, ts: r.ts, updated: now, deleted: false }
-    : { id: newId(), b: dayKey(now), ts: r.ts, created: now, updated: now, deleted: false, ...r.v };
+    : { id: newId(), ts: r.ts, created: now, updated: now, deleted: false, ...r.v };
   if (S.demo) setDemo(false);
   const wasEdit = !!old;
   resetForm();
@@ -1232,21 +763,12 @@ function toJSON() {
   return JSON.stringify({ app: 'babytagebuch', version: 1, exported: new Date().toISOString(), baby: { name: S.baby.name, birth: S.baby.birth },
     entries: exportRows().map(e => ({ id: e.id, time: new Date(e.ts).toISOString(), ts: e.ts, created: e.created, updated: e.updated, left: e.left, right: e.right, urine: e.urine, stool: e.stool, sleep: e.sleep, temp: e.temp, weight: e.weight, height: e.height, note: e.note })) }, null, 2);
 }
-let downloads = null;
-async function initDownloads() {
-  if (!window.claude || typeof window.claude.use !== 'function') return;
-  try { downloads = await window.claude.use('downloads'); } catch {}
-  if (downloads) { $('dl-csv').hidden = $('dl-json').hidden = false; }
-}
-async function download(kind) {
+function download(kind) {
   if (!realList().length) return toast('Es gibt noch keine Einträge zum Exportieren.');
-  try {
-    await downloads.save({ filename: `babytagebuch-${dayKey(Date.now())}.${kind}`, data: kind === 'csv' ? toCSV() : toJSON() });
-    toast(`${kind.toUpperCase()}-Datei wurde übergeben.`);
-  } catch (err) {
-    if (err && err.code === 'declined') return;
-    toast('Der Download hat hier nicht geklappt. Nutze «kopieren» und füge den Text in eine Datei ein.');
-  }
+  const blob = new Blob([kind === 'csv' ? toCSV() : toJSON()], { type: kind === 'csv' ? 'text/csv;charset=utf-8' : 'application/json' });
+  const a = h('a', { href: URL.createObjectURL(blob), download: `babytagebuch-${dayKey(Date.now())}.${kind}` });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 async function copyOut(kind) {
   if (!realList().length) return toast('Es gibt noch keine Einträge zum Exportieren.');
@@ -1292,7 +814,7 @@ function systemInfo() {
   btn.hidden = perm !== 'default';
   info.textContent = perm === 'granted' ? 'Systembenachrichtigungen sind erlaubt.'
     : perm === 'default' ? 'Damit erscheinen Hinweise auch, wenn das Tagebuch in einem anderen Tab offen ist.'
-    : 'Systembenachrichtigungen sind in dieser Ansicht nicht möglich. Hinweise erscheinen im Tagebuch, solange es geöffnet ist.';
+    : 'Systembenachrichtigungen sind in diesem Browser nicht möglich oder blockiert. Hinweise erscheinen im Tagebuch, solange es geöffnet ist.';
 }
 function renderData() {
   const n = realList().length;
@@ -1319,23 +841,8 @@ function route() {
   hideTip();
   renderNow();
 }
-function snapshotState() {
-  return { tog: S.tog, sleep: S.sleep, editId: S.editId, timeEdited: S.timeEdited, prevTime: S.prevTime, tables: [...S.tables], demo: S.demo,
-    f: { date: $('f-date').value, time: $('f-time').value, temp: $('f-temp').value, weight: $('f-weight').value, height: $('f-height').value, note: $('f-note').value } };
-}
-function start(data) {
-  data = data || {};
+function start() {
   loadLocal();
-  if (data.f) {
-    Object.assign(S.tog, data.tog || {});
-    S.sleep = data.sleep === 'start' || data.sleep === 'end' ? data.sleep : null;
-    S.editId = data.editId && S.entries.has(data.editId) ? data.editId : null;
-    S.timeEdited = !!data.timeEdited;
-    S.prevTime = S.editId && data.prevTime ? data.prevTime : null;
-    for (const k of ['temp', 'weight', 'height', 'note']) $('f-' + k).value = data.f[k] || '';
-    if (S.timeEdited) { $('f-date').value = data.f.date || ''; $('f-time').value = data.f.time || ''; }
-    S.tables = new Set(data.tables || []);
-  }
   setClock();
   fillSettings();
 
@@ -1357,7 +864,7 @@ function start(data) {
   $('cp-csv').addEventListener('click', () => copyOut('csv'));
   $('cp-json').addEventListener('click', () => copyOut('json'));
   $('import-file').addEventListener('change', ev => { const f = ev.target.files && ev.target.files[0]; if (f) importFile(f); ev.target.value = ''; });
-  const babyChange = () => { S.baby = { name: $('b-name').value.trim().slice(0, 40), birth: $('b-birth').value, updated: Date.now() }; S.babyPending = true; saveLocal(); flush(); render(); };
+  const babyChange = () => { S.baby = { name: $('b-name').value.trim().slice(0, 40), birth: $('b-birth').value, updated: Date.now() }; S.babyPending = true; saveLocal(); sync(); render(); };
   $('b-name').addEventListener('change', babyChange);
   $('b-birth').addEventListener('change', babyChange);
   $('p-entry').addEventListener('change', ev => { S.prefs.onEntry = ev.target.checked; saveLocal(); });
@@ -1367,19 +874,16 @@ function start(data) {
   addEventListener('pointerdown', () => { if (S.prefs.sound) unlockAudio(); }, true);
 
   addEventListener('hashchange', route);
-  addEventListener('online', flush);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { setClock(); render(); flush(); } });
+  addEventListener('online', sync);
+  addEventListener('offline', () => { Sync.online = false; setSyncPill(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { setClock(); render(); sync(); } });
+  setInterval(() => { if (!document.hidden) sync(); }, SYNC_EVERY);
   setInterval(() => { setClock(); if (!S.editId) updateForm(); render(); }, 30000);
   if ('ResizeObserver' in window) { let w = 0; new ResizeObserver(en => { const nw = Math.round(en[0].contentRect.width); if (nw !== w) { w = nw; if (S.view === 'uebersicht') render(); } }).observe($('charts')); }
-  window.claude?.hot?.snapshot?.(snapshotState);
 
   updateForm();
-  if (data.demo) setDemo(true);
   route();
-  initSync();
-  initDownloads();
+  sync();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});   // Seite lädt auch ohne Verbindung
 }
-if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
-</script>
-</body>
-</html>
+start();

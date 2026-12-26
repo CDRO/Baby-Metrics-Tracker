@@ -1,0 +1,7 @@
+# Local configuration, copied from the example.* files. Holds secrets, never commit.
+.env
+tailscale/serve.json
+
+# Build output
+backend/babytracker
+backend/backend

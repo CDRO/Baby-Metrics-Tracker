@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Babytagebuch</title>
+<meta name="description" content="Tagebuch für die ersten Wochen mit einem Neugeborenen: Trinken, Ausscheidung, Schlaf, Temperatur, Gewicht, Grösse und Bemerkungen.">
+<meta name="theme-color" content="#5a45d6">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 26 26" fill="currentColor"><path d="M17.5 3.2a10.3 10.3 0 1 0 5.6 15.6A8.6 8.6 0 0 1 17.5 3.2z"/><circle cx="20.6" cy="7.4" r="1.5"/><circle cx="23.4" cy="12.2" r="1"/></svg>
+      </div>
+      <div class="brand-txt">
+        <h1>Babytagebuch</h1>
+        <p id="brand-sub">Die ersten Wochen</p>
+      </div>
+      <div class="brand-side">
+        <span id="sync" class="pill busy" title="">Verbinde…</span>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Ansichten">
+      <a href="#erfassen" data-v="erfassen">Erfassen</a>
+      <a href="#uebersicht" data-v="uebersicht">Übersicht</a>
+      <a href="#verlauf" data-v="verlauf">Verlauf</a>
+      <a href="#daten" data-v="daten">Daten</a>
+    </nav>
+  </div>
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+</header>
+
+<main>
+  <div class="banner" id="demo-banner" hidden>
+    <span class="grow">Du siehst Beispieldaten. Nichts davon wird gespeichert.</span>
+    <button class="btn sm" id="demo-off" type="button">Beispieldaten beenden</button>
+  </div>
+
+  <!-- Erfassen -->
+  <section class="view" id="view-erfassen" aria-label="Erfassen">
+    <div class="banner" id="remind" hidden><span class="grow" id="remind-txt"></span></div>
+    <div class="cols">
+      <form class="card" id="entry-form" novalidate>
+        <div class="card-head">
+          <h2 id="form-title">Neuer Eintrag</h2>
+          <p class="muted small">Alle Werte freiwillig, mindestens einer.</p>
+        </div>
+
+        <div class="frow">
+          <div class="flabel">Wann<small id="h-time"></small></div>
+          <div class="fctl">
+            <div class="when">
+              <input class="inp" type="date" id="f-date" aria-label="Datum">
+              <input class="inp" type="time" id="f-time" aria-label="Uhrzeit">
+              <button class="nowbtn" type="button" id="t-now" aria-pressed="true" aria-label="Jetzt: Datum und Uhrzeit auf jetzt setzen" title="Jetzt"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.3L3 8"/><path d="M3 3v5h5"/><path d="M12 7.5V12l3 2"/></svg></button>
+            </div>
+            <div class="err" id="e-time" hidden></div>
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="flabel">Trinken<small id="h-feed"></small></div>
+          <div class="fctl">
+            <button class="tog" type="button" id="t-left" aria-pressed="false" style="--c:var(--c-left)"><span class="dot"></span>Links<span class="check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l2.8 2.8L11 4.5"/></svg></span></button>
+            <button class="tog" type="button" id="t-right" aria-pressed="false" style="--c:var(--c-right)"><span class="dot"></span>Rechts<span class="check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l2.8 2.8L11 4.5"/></svg></span></button>
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="flabel">Ausscheidung<small id="h-diaper"></small></div>
+          <div class="fctl">
+            <button class="tog" type="button" id="t-urine" aria-pressed="false" style="--c:var(--c-urine)"><span class="dot sq"></span>Urin<span class="check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l2.8 2.8L11 4.5"/></svg></span></button>
+            <button class="tog" type="button" id="t-stool" aria-pressed="false" style="--c:var(--c-stool)"><span class="dot di"></span>Stuhl<span class="check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l2.8 2.8L11 4.5"/></svg></span></button>
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="flabel">Schlaf<small id="h-sleep"></small></div>
+          <div class="fctl">
+            <button class="tog" type="button" id="t-sleep-start" aria-pressed="false" aria-label="Eingeschlafen" title="Eingeschlafen" style="--c:var(--c-sleep)"><span class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg></span><span class="check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l2.8 2.8L11 4.5"/></svg></span></button>
+            <button class="tog" type="button" id="t-sleep-end" aria-pressed="false" aria-label="Aufgewacht" title="Aufgewacht" style="--c:var(--c-sleep)"><span class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" stroke="none"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5" fill="none"/></svg></span><span class="check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l2.8 2.8L11 4.5"/></svg></span></button>
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="flabel">Messwerte<small id="h-meas"></small></div>
+          <div class="fctl">
+            <div class="meas">
+              <label class="mfield" for="f-temp"><span>Temperatur</span><span class="mwrap"><input class="inp numf" id="f-temp" type="text" inputmode="decimal" autocomplete="off" placeholder="37.0"><span class="unit">°C</span></span></label>
+              <label class="mfield" for="f-weight"><span>Gewicht</span><span class="mwrap"><input class="inp numf" id="f-weight" type="text" inputmode="numeric" autocomplete="off" placeholder="3450"><span class="unit">g</span></span></label>
+              <label class="mfield" for="f-height"><span>Grösse</span><span class="mwrap"><input class="inp numf" id="f-height" type="text" inputmode="decimal" autocomplete="off" placeholder="51"><span class="unit">cm</span></span></label>
+            </div>
+            <div class="err" id="e-temp" hidden></div>
+            <div class="err" id="e-weight" hidden></div>
+            <div class="err" id="e-height" hidden></div>
+          </div>
+        </div>
+
+        <div class="frow">
+          <label class="flabel" for="f-note">Bemerkung</label>
+          <div class="fctl">
+            <textarea class="inp" id="f-note" rows="1" maxlength="2000" placeholder="z. B. unruhig, Hebammenbesuch, Bäuerchen"></textarea>
+          </div>
+        </div>
+
+        <div class="save-row">
+          <button class="btn" type="submit" id="save" disabled>Eintrag speichern</button>
+          <button class="btn sm ghost" type="button" id="cancel-edit" hidden>Abbrechen</button>
+          <button class="btn sm danger" type="button" id="delete-edit" hidden>Löschen</button>
+          <div class="hint" id="save-hint">Wähle mindestens einen Wert, dann kannst du speichern.</div>
+        </div>
+      </form>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Letzte Einträge</h2>
+          <a class="small" href="#verlauf" style="color:var(--accent-text);font-weight:700">Ganzer Verlauf</a>
+        </div>
+        <ul class="entries" id="recent"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Übersicht -->
+  <section class="view" id="view-uebersicht" aria-label="Übersicht" hidden>
+    <div class="card" id="dash-empty" hidden>
+      <h2>Noch keine Einträge</h2>
+      <p class="text muted">Sobald du den ersten Eintrag speicherst, erscheinen hier der Tagesrhythmus mit Schlafphasen und die Kurven für Gewicht, Temperatur und Grösse.</p>
+      <div class="btnrow">
+        <a class="btn sm" href="#erfassen" style="text-decoration:none;display:inline-flex;align-items:center">Ersten Eintrag erfassen</a>
+        <button class="btn sm ghost" type="button" data-demo-on>Mit Beispieldaten ansehen</button>
+      </div>
+    </div>
+    <div id="dash" class="view">
+      <div class="tiles" id="tiles"></div>
+      <div class="filters" role="group" aria-label="Zeitraum der Diagramme">
+        <span class="small muted" style="font-weight:700">Zeitraum</span>
+        <button class="chipbtn" type="button" data-range="7">7 Tage</button>
+        <button class="chipbtn" type="button" data-range="14">14 Tage</button>
+        <button class="chipbtn" type="button" data-range="30">30 Tage</button>
+        <button class="chipbtn" type="button" data-range="0">Alles</button>
+      </div>
+      <div class="charts" id="charts"></div>
+    </div>
+  </section>
+
+  <!-- Verlauf -->
+  <section class="view" id="view-verlauf" aria-label="Verlauf" hidden>
+    <div id="history" class="view"></div>
+  </section>
+
+  <!-- Daten -->
+  <section class="view" id="view-daten" aria-label="Daten" hidden>
+    <div class="cols">
+      <div class="card">
+        <h2>Export</h2>
+        <p class="text muted" id="export-info"></p>
+        <div class="btnrow">
+          <button class="btn sm" type="button" id="dl-csv">CSV herunterladen</button>
+          <button class="btn sm" type="button" id="dl-json">JSON herunterladen</button>
+          <button class="btn sm ghost" type="button" id="cp-csv">CSV kopieren</button>
+          <button class="btn sm ghost" type="button" id="cp-json">JSON kopieren</button>
+        </div>
+        <p class="small muted text">CSV öffnet sich in Excel oder Numbers, eine Zeile pro Eintrag. JSON ist die vollständige Sicherung und lässt sich hier wieder einlesen.</p>
+        <textarea class="inp" id="export-fallback" readonly hidden aria-label="Exportierte Daten zum Kopieren"></textarea>
+        <h3>Sicherung einlesen</h3>
+        <p class="small muted text">Wähle eine JSON-Datei aus einem früheren Export. Vorhandene Einträge bleiben erhalten.</p>
+        <input class="inp" type="file" id="import-file" accept=".json,application/json" aria-label="JSON-Sicherung auswählen">
+      </div>
+
+      <div class="card">
+        <h2>Baby</h2>
+        <div class="set">
+          <label class="field" for="b-name">Name (freiwillig)
+            <input class="inp" id="b-name" type="text" maxlength="40" autocomplete="off">
+          </label>
+          <label class="field" for="b-birth">Geburtsdatum (freiwillig)
+            <input class="inp" id="b-birth" type="date">
+          </label>
+          <p class="small muted text">Mit dem Geburtsdatum zeigt das Tagebuch den Lebenstag an.</p>
+        </div>
+
+        <h2>Hinweise</h2>
+        <div class="set">
+          <p class="small muted text">Hinweise kommen nur zwischen 06:00 und 21:00 Uhr und nur, solange das Tagebuch geöffnet ist.</p>
+          <label class="checkrow"><input type="checkbox" id="p-entry"><span>Hinweis, wenn ein Eintrag gemacht wurde<br><span class="small muted" style="font-weight:400">auch für Einträge von einem anderen Gerät</span></span></label>
+          <label class="field" for="p-remind">Erinnern, wenn länger kein Eintrag gemacht wurde
+            <select class="inp" id="p-remind">
+              <option value="0">Aus</option>
+              <option value="2">nach 2 Stunden</option>
+              <option value="3">nach 3 Stunden</option>
+              <option value="4">nach 4 Stunden</option>
+            </select>
+          </label>
+          <label class="checkrow"><input type="checkbox" id="p-sound"><span>Leiser Ton beim Hinweis</span></label>
+          <div>
+            <button class="btn sm ghost" type="button" id="p-system" hidden>Systembenachrichtigungen erlauben</button>
+            <p class="small muted text" id="p-system-info"></p>
+          </div>
+        </div>
+
+        <h2>Speicher</h2>
+        <p class="small muted text" id="storage-info"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="tip" hidden></div>
+
+</body>
+</html>

@@ -1,0 +1,45 @@
+# Baby diary: app + PostgreSQL.
+#
+#   cp example.env .env        # then set POSTGRES_PASSWORD
+#   docker compose up -d --build
+#
+# The app is then at http://localhost:8080 (APP_BIND / APP_PORT in .env).
+# To put it into a tailnet instead, add docker-compose.tailscale.yml (see README).
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-babytracker}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (copy example.env to .env)}
+      POSTGRES_DB: ${POSTGRES_DB:-babytracker}
+      TZ: ${TZ:-Europe/Zurich}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    image: baby-metrics-tracker:local
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # The backend reads the standard PostgreSQL variables. DATABASE_URL works too.
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER:-babytracker}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (copy example.env to .env)}
+      PGDATABASE: ${POSTGRES_DB:-babytracker}
+      PGSSLMODE: disable
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080"
+
+volumes:
+  db-data:
