@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Babytagebuch</title>
+<meta name="claude:search" content="Babytagebuch ist ein Tracker für die ersten Wochen mit einem Neugeborenen. Man erfasst Trinken (links, rechts), Ausscheidung (Urin, Stuhl), Schlaf (eingeschlafen, aufgewacht), Temperatur, Gewicht, Grösse und Bemerkungen mit grossen Schaltflächen, sieht eine Übersicht mit Tagesrhythmus und Verlaufskurven und exportiert die Daten als CSV oder JSON. Freundliches, abgerundetes Design in hellem Flieder mit Nachtmodus. Auch bekannt als Baby-Tracker, Stillprotokoll oder Windelprotokoll.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: sticky header with four tabs; one column on phones, two columns from 900px.
+     Look: soft lilac morning sky, rounded cards, violet accent. Each data point keeps one fixed chart color. */
+  --bg:#f0f1fb; --card:#ffffff; --card-2:#f5f5fd; --ink:#23264a; --ink-2:#5b6088; --line:#dfe1f1;
+  --accent:#5a45d6; --accent-ink:#ffffff; --accent-soft:#ebe8fc; --accent-text:#4635b5;
+  --c-left:#257de0; --c-right:#f47230; --c-urine:#00b894; --c-stool:#f2a600; --c-measure:#6a4ce2; --c-sleep:#6a4ce2;
+  --grid:#e8e9f4; --axis:#c3c6dd; --night:rgba(35,38,74,.055);
+  --warn:#fbb315; --crit:#dc3c3d; --good:#0aac23;
+  --font-display:'Fredoka','Trebuchet MS',system-ui,sans-serif;
+  --font-body:'Nunito Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --r:20px; --shadow:0 1px 2px rgba(35,38,74,.05),0 8px 24px rgba(35,38,74,.06);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111327; --card:#1c1f3a; --card-2:#242849; --ink:#eceefb; --ink-2:#a4a9cf; --line:#31355f;
+    --accent:#9887ef; --accent-ink:#15172e; --accent-soft:#2c2c60; --accent-text:#bdb3fb;
+    --c-left:#338ced; --c-right:#e76624; --c-urine:#00a888; --c-stool:#d28e05; --c-measure:#9887ef; --c-sleep:#9887ef;
+    --grid:#2a2e52; --axis:#474c7a; --night:rgba(0,0,0,.24);
+    --shadow:none; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111327; --card:#1c1f3a; --card-2:#242849; --ink:#eceefb; --ink-2:#a4a9cf; --line:#31355f;
+  --accent:#9887ef; --accent-ink:#15172e; --accent-soft:#2c2c60; --accent-text:#bdb3fb;
+  --c-left:#338ced; --c-right:#e76624; --c-urine:#00a888; --c-stool:#d28e05; --c-measure:#9887ef; --c-sleep:#9887ef;
+  --grid:#2a2e52; --axis:#474c7a; --night:rgba(0,0,0,.24);
+  --shadow:none; color-scheme:dark;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.5 var(--font-body)}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-family:var(--font-display);font-weight:600;text-wrap:balance;line-height:1.2}
+h2{font-size:1.3rem}
+h3{font-size:1.05rem}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:8px}
+.muted{color:var(--ink-2)}
+.small{font-size:.875rem}
+.num{font-variant-numeric:tabular-nums}
+
+/* Header */
+.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+.top-in{max-width:1100px;margin:0 auto;padding:12px 16px 0;display:flex;flex-direction:column;gap:10px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{flex:none;width:42px;height:42px;border-radius:14px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
+.brand-txt{min-width:0;flex:1}
+.brand h1{font-size:1.3rem}
+.brand p{color:var(--ink-2);font-size:.875rem;overflow-wrap:anywhere}
+.brand-side{display:flex;align-items:center;gap:8px;flex:none}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:.8rem;font-weight:600;color:var(--ink-2);white-space:nowrap}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--axis)}
+.pill.ok::before{background:var(--good)}
+.pill.busy::before{background:var(--warn)}
+.pill.warn{color:var(--ink)}
+.pill.warn::before{background:var(--crit)}
+.tabs{display:flex;gap:4px}
+.tabs a{flex:1 1 0;text-align:center;padding:10px 4px;font:600 .98rem var(--font-display);color:var(--ink-2);text-decoration:none;border-radius:14px 14px 0 0;border-bottom:3px solid transparent}
+.tabs a:hover{color:var(--ink)}
+.tabs a[aria-current="page"]{color:var(--accent-text);border-bottom-color:var(--accent);background:var(--card)}
+.toasts{position:absolute;top:100%;left:0;right:0;display:grid;justify-items:center;gap:8px;padding:10px 16px;pointer-events:none}
+.toast{pointer-events:auto;display:flex;align-items:center;gap:12px;max-width:min(560px,100%);padding:10px 14px;border-radius:16px;background:var(--ink);color:var(--bg);box-shadow:0 10px 30px rgba(0,0,0,.25);font-weight:600;animation:drop .25s ease-out}
+.toast button{flex:none;border:0;border-radius:10px;padding:6px 12px;background:var(--bg);color:var(--ink);font-weight:700}
+@keyframes drop{from{transform:translateY(-8px);opacity:.4}to{transform:none;opacity:1}}
+
+/* Layout */
+main{max-width:1100px;margin:0 auto;padding:16px 16px 56px;display:flex;flex-direction:column;gap:16px}
+.view{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cols{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:900px){.cols{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}}
+.banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-radius:16px;background:var(--accent-soft);color:var(--ink);font-weight:600}
+.banner .grow{flex:1 1 12rem}
+
+/* Buttons */
+.btn{border:0;border-radius:16px;padding:14px 22px;min-height:54px;background:var(--accent);color:var(--accent-ink);font:600 1.1rem var(--font-display);transition:transform .08s}
+.btn:active{transform:scale(.98)}
+.btn:disabled{background:var(--line);color:var(--ink-2);cursor:not-allowed}
+.btn.sm{min-height:42px;padding:8px 16px;font-size:.98rem;border-radius:13px}
+.btn.ghost{background:transparent;color:var(--accent-text);border:2px solid var(--line)}
+.btn.danger{background:transparent;color:var(--crit);border:2px solid var(--line)}
+.chipbtn{border:2px solid var(--line);background:var(--card-2);border-radius:999px;padding:6px 14px;min-height:40px;font-weight:700;font-size:.9rem;white-space:nowrap}
+.chipbtn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-text)}
+.when{flex:1 1 100%;display:flex;gap:8px;align-items:center;min-width:0}
+.when .inp{flex:1 1 0;min-width:0;padding-inline:8px;font-variant-numeric:tabular-nums}
+.when #f-date{flex-grow:1.38}
+@media (max-width:400px){.when{gap:6px}.when .inp{font-size:.92rem;padding-inline:7px}}
+.nowbtn{flex:none;width:46px;height:46px;border-radius:14px;border:2px solid var(--line);background:var(--card-2);color:var(--ink-2);display:grid;place-items:center}
+.nowbtn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-text)}
+.nowbtn.cta{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
+.icon-btn{flex:none;width:42px;height:42px;border-radius:12px;border:0;background:transparent;color:var(--ink-2);display:grid;place-items:center}
+.icon-btn:hover{background:var(--card-2);color:var(--ink)}
+
+/* Entry form */
+#entry-form{gap:10px}
+.frow{display:grid;gap:6px;grid-template-columns:minmax(0,1fr);padding-top:10px;border-top:1px solid var(--line)}
+.frow:first-of-type{border-top:0;padding-top:0}
+.flabel{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;font:600 1.02rem var(--font-display)}
+.flabel small{font:400 .82rem/1.35 var(--font-body);color:var(--ink-2)}
+.fctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+.tog{flex:1 1 7rem;display:flex;align-items:center;gap:10px;min-height:50px;padding:8px 14px;border-radius:16px;border:2px solid var(--line);background:var(--card-2);font:600 1.1rem var(--font-display);text-align:left;transition:transform .08s}
+.tog:active{transform:scale(.98)}
+.tog .dot{flex:none;width:14px;height:14px;border-radius:50%;background:var(--c)}
+.tog .dot.sq{border-radius:3px}
+.tog .ico{display:grid;place-items:center;color:var(--c)}
+.tog .dot.di{border-radius:2px;transform:rotate(45deg) scale(.85)}
+.tog .check{margin-left:auto;flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;color:transparent}
+.tog[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.tog[aria-pressed="true"] .check{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.inp{min-height:46px;padding:8px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card-2);min-width:0}
+.inp:focus{outline:none;border-color:var(--accent)}
+.inp.bad{border-color:var(--crit)}
+.inp.numf{width:7.5rem;text-align:right;font-weight:700;font-size:1.1rem;font-variant-numeric:tabular-nums}
+textarea.inp{width:100%;resize:vertical;min-height:46px}
+.meas{flex:1 1 100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mfield{display:grid;gap:2px;font-size:.8rem;font-weight:700;color:var(--ink-2);min-width:0}
+.mwrap{position:relative;display:block}
+.mwrap .inp{width:100%;padding:8px 2.3rem 8px 8px;color:var(--ink)}
+.mwrap .unit{position:absolute;right:9px;top:50%;transform:translateY(-50%);pointer-events:none;font-size:.88rem}
+.unit{font-weight:700;color:var(--ink-2)}
+.err{flex-basis:100%;color:var(--crit);font-size:.875rem;font-weight:600}
+.hint{flex-basis:100%;color:var(--ink-2);font-size:.875rem}
+/* Speichern bleibt am unteren Bildrand stehen, solange das Formular zu sehen ist */
+.save-row{position:sticky;bottom:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:0 -18px -18px;padding:12px 18px 14px;background:var(--card);border-top:1px solid var(--line);border-radius:0 0 var(--r) var(--r);box-shadow:0 -8px 16px -12px rgba(35,38,74,.35)}
+.save-row .hint{font-size:.82rem;line-height:1.3}
+.save-row .btn:first-child{flex:1 1 14rem}
+
+/* Entry lists */
+.entries{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.entry{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.entry:first-child{border-top:0}
+.e-time{flex:none;width:4.6rem;font-weight:700;font-variant-numeric:tabular-nums;padding-top:3px}
+.e-time small{display:block;font-weight:400;color:var(--ink-2);font-size:.78rem}
+.e-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:var(--card-2);border:1px solid var(--line);font-size:.875rem;font-weight:600;white-space:nowrap}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.chip svg{width:14px;height:14px;color:var(--c-sleep)}
+.e-note{color:var(--ink-2);overflow-wrap:anywhere;white-space:pre-wrap;max-width:65ch}
+.dayhead{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:space-between}
+.empty{color:var(--ink-2);padding:12px 0;max-width:60ch}
+
+/* Dashboard */
+.tiles{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:720px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tile{background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:14px 16px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tile .t-label{font-size:.82rem;font-weight:700;color:var(--ink-2)}
+.tile .t-val{font-size:1.55rem;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.tile .t-val small{font-size:.95rem;font-weight:600;color:var(--ink-2)}
+.tile .t-sub{font-size:.84rem;color:var(--ink-2)}
+.state{align-self:flex-start;display:inline-flex;align-items:center;gap:5px;margin-top:4px;padding:2px 9px;border-radius:999px;font-size:.78rem;font-weight:700;border:1.5px solid var(--warn);color:var(--ink)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.charts{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:900px){.charts{grid-template-columns:repeat(2,minmax(0,1fr))}.charts .wide{grid-column:1/-1}}
+figure.chart{margin:0}
+.chart .card-head{flex-wrap:nowrap}
+.chart .card-head>div{flex:1;min-width:0}
+.chart .card-head .chipbtn{flex:none}
+.chart .sub{color:var(--ink-2);font-size:.875rem;max-width:60ch}
+.demo-tag{display:none;font:700 .72rem var(--font-body);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-left:8px;vertical-align:middle}
+body.demo .demo-tag{display:inline-block}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.875rem;color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;background:var(--c)}
+.legend i.ci{border-radius:50%}
+.legend i.di{transform:rotate(45deg) scale(.85);border-radius:2px}
+.legend i.bar{width:18px;height:9px;opacity:.45}
+.legend i.nt{background:var(--night);border:1px solid var(--line)}
+.plot{min-width:0}
+.plot svg{display:block;width:100%;height:auto;overflow:visible}
+.plot svg:focus{outline:none}
+.plot svg:focus-visible{outline:3px solid var(--accent);outline-offset:4px;border-radius:8px}
+.grid{stroke:var(--grid);stroke-width:1}
+.axis{stroke:var(--axis);stroke-width:1}
+.tick{fill:var(--ink-2);font:400 11px var(--font-body);font-variant-numeric:tabular-nums}
+.dl{fill:var(--ink);font:700 12px var(--font-body)}
+.rowlab{fill:var(--ink-2);font:600 11.5px var(--font-body);font-variant-numeric:tabular-nums}
+.col{outline:none}
+.col:hover path,.col:focus path{filter:brightness(1.15)}
+.col:focus-visible rect{stroke:var(--accent);stroke-width:2}
+.band{fill:var(--ink-2);opacity:.1}
+.line{fill:none;stroke:var(--c-measure);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.dotm{fill:var(--c-measure);stroke:var(--card);stroke-width:2}
+.cross{stroke:var(--axis);stroke-width:1}
+.hot{fill:none;stroke:var(--ink);stroke-width:2}
+.nightz{fill:var(--night)}
+.sleepbar{fill:var(--c-sleep);opacity:.32}
+.mk{stroke:var(--card);stroke-width:1.5}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.875rem}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--ink-2);font-weight:700;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 12px;font-size:.84rem;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:260px}
+#tip .tip-t{font-weight:600;opacity:.8;margin-bottom:2px}
+#tip .tip-r{display:flex;align-items:center;gap:7px}
+#tip .key{width:12px;height:3px;border-radius:2px;background:var(--c)}
+#tip strong{font-variant-numeric:tabular-nums}
+
+/* Settings */
+.set{display:grid;gap:14px}
+.set label.field{display:grid;gap:4px;font-weight:700}
+.set .inp{width:100%;max-width:22rem;font-weight:400}
+.checkrow{display:flex;gap:12px;align-items:flex-start;font-weight:600}
+.checkrow input{width:22px;height:22px;margin-top:2px;accent-color:var(--accent);flex:none}
+.btnrow{display:flex;flex-wrap:wrap;gap:10px}
+#export-fallback{width:100%;min-height:140px;font:400 .8rem ui-monospace,Menlo,Consolas,monospace}
+p.text{max-width:65ch}
+
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 26 26" fill="currentColor"><path d="M17.5 3.2a10.3 10.3 0 1 0 5.6 15.6A8.6 8.6 0 0 1 17.5 3.2z"/><circle cx="20.6" cy="7.4" r="1.5"/><circle cx="23.4" cy="12.2" r="1"/></svg>
+      </div>
+      <div class="brand-txt">
+        <h1>Babytagebuch</h1>
+        <p id="brand-sub">Die ersten Wochen</p>
+      </div>
+      <div class="brand-side">
+        <span id="sync" class="pill" title="">Nur dieses Gerät</span>
+        <claude-people></claude-people>
+        <claude-share></claude-share>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Ansichten">
+      <a href="#erfassen" data-v="erfassen">Erfassen</a>
+      <a href="#uebersicht" data-v="uebersicht">Übersicht</a>
+      <a href="#verlauf" data-v="verlauf">Verlauf</a>
+      <a href="#daten" data-v="daten">Daten</a>
+    </nav>
+  </div>
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+</header>
+
+<main>
+  <div class="banner" id="demo-banner" hidden>
+    <span class="grow">Du siehst Beispieldaten. Nichts davon wird gespeichert.</span>
+    <button class="btn sm" id="demo-off" type="button">Beispieldaten beenden</button>
+  </div>
+
+  <!-- Erfassen -->
+  <section class="view" id="view-erfassen" aria-label="Erfassen">
+    <div class="banner" id="remind" hidden><span class="grow" id="remind-txt"></span></div>
+    <div class="cols">
+      <form class="card" id="entry-form" novalidate>
+        <div class="card-head">
+          <h2 id="form-title">Neuer Eintrag</h2>
+          <p class="muted small">Alle Werte freiwillig, mindestens einer.</p>
+        </div>
+
+        <div class="frow">
+          <div class="flabel">Wann<small id="h-time"></small></div>
+          <div class="fctl">
+            <div class="when">
+              <input class="inp" type="date" id="f-date" aria-label="Datum">
+              <input class="inp" type="time" id="f-time" aria-label="Uhrzeit">
+              <button class="nowbtn" type="button" id="t-now" aria-pressed="true" aria-label="Jetzt: Datum und Uhrzeit auf jetzt setzen" title="Jetzt"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.3L3 8"/><path d="M3 3v5h5"/><path d="M12 7.5V12l3 2"/></svg></button>
+            </div>
+            <div class="err" id="e-time" hidden></div>
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="flabel">Trinken<small id="h-feed"></small></div>
+          <div class="fctl">
+            <button class="tog" type="button" id="t-left" aria-pressed="false" style="--c:var(--c-left)"><span class="dot"></span>Links<span class="check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l2.8 2.8L11 4.5"/></svg></span></button>
+            <button class="tog" type="button" id="t-right" aria-pressed="false" style="--c:var(--c-right)"><span class="dot"></span>Rechts<span class="check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l2.8 2.8L11 4.5"/></svg></span></button>
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="flabel">Ausscheidung<small id="h-diaper"></small></div>
+          <div class="fctl">
+            <button class="tog" type="button" id="t-urine" aria-pressed="false" style="--c:var(--c-urine)"><span class="dot sq"></span>Urin<span class="check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l2.8 2.8L11 4.5"/></svg></span></button>
+            <button class="tog" type="button" id="t-stool" aria-pressed="false" style="--c:var(--c-stool)"><span class="dot di"></span>Stuhl<span class="check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l2.8 2.8L11 4.5"/></svg></span></button>
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="flabel">Schlaf<small id="h-sleep"></small></div>
+          <div class="fctl">
+            <button class="tog" type="button" id="t-sleep-start" aria-pressed="false" aria-label="Eingeschlafen" title="Eingeschlafen" style="--c:var(--c-sleep)"><span class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg></span><span class="check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l2.8 2.8L11 4.5"/></svg></span></button>
+            <button class="tog" type="button" id="t-sleep-end" aria-pressed="false" aria-label="Aufgewacht" title="Aufgewacht" style="--c:var(--c-sleep)"><span class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" stroke="none"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5" fill="none"/></svg></span><span class="check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l2.8 2.8L11 4.5"/></svg></span></button>
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="flabel">Messwerte<small id="h-meas"></small></div>
+          <div class="fctl">
+            <div class="meas">
+              <label class="mfield" for="f-temp"><span>Temperatur</span><span class="mwrap"><input class="inp numf" id="f-temp" type="text" inputmode="decimal" autocomplete="off" placeholder="37.0"><span class="unit">°C</span></span></label>
+              <label class="mfield" for="f-weight"><span>Gewicht</span><span class="mwrap"><input class="inp numf" id="f-weight" type="text" inputmode="numeric" autocomplete="off" placeholder="3450"><span class="unit">g</span></span></label>
+              <label class="mfield" for="f-height"><span>Grösse</span><span class="mwrap"><input class="inp numf" id="f-height" type="text" inputmode="decimal" autocomplete="off" placeholder="51"><span class="unit">cm</span></span></label>
+            </div>
+            <div class="err" id="e-temp" hidden></div>
+            <div class="err" id="e-weight" hidden></div>
+            <div class="err" id="e-height" hidden></div>
+          </div>
+        </div>
+
+        <div class="frow">
+          <label class="flabel" for="f-note">Bemerkung</label>
+          <div class="fctl">
+            <textarea class="inp" id="f-note" rows="1" maxlength="2000" placeholder="z. B. unruhig, Hebammenbesuch, Bäuerchen"></textarea>
+          </div>
+        </div>
+
+        <div class="save-row">
+          <button class="btn" type="submit" id="save" disabled>Eintrag speichern</button>
+          <button class="btn sm ghost" type="button" id="cancel-edit" hidden>Abbrechen</button>
+          <button class="btn sm danger" type="button" id="delete-edit" hidden>Löschen</button>
+          <div class="hint" id="save-hint">Wähle mindestens einen Wert, dann kannst du speichern.</div>
+        </div>
+      </form>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Letzte Einträge</h2>
+          <a class="small" href="#verlauf" style="color:var(--accent-text);font-weight:700">Ganzer Verlauf</a>
+        </div>
+        <ul class="entries" id="recent"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Übersicht -->
+  <section class="view" id="view-uebersicht" aria-label="Übersicht" hidden>
+    <div class="card" id="dash-empty" hidden>
+      <h2>Noch keine Einträge</h2>
+      <p class="text muted">Sobald du den ersten Eintrag speicherst, erscheinen hier der Tagesrhythmus mit Schlafphasen und die Kurven für Gewicht, Temperatur und Grösse.</p>
+      <div class="btnrow">
+        <a class="btn sm" href="#erfassen" style="text-decoration:none;display:inline-flex;align-items:center">Ersten Eintrag erfassen</a>
+        <button class="btn sm ghost" type="button" data-demo-on>Mit Beispieldaten ansehen</button>
+      </div>
+    </div>
+    <div id="dash" class="view">
+      <div class="tiles" id="tiles"></div>
+      <div class="filters" role="group" aria-label="Zeitraum der Diagramme">
+        <span class="small muted" style="font-weight:700">Zeitraum</span>
+        <button class="chipbtn" type="button" data-range="7">7 Tage</button>
+        <button class="chipbtn" type="button" data-range="14">14 Tage</button>
+        <button class="chipbtn" type="button" data-range="30">30 Tage</button>
+        <button class="chipbtn" type="button" data-range="0">Alles</button>
+      </div>
+      <div class="charts" id="charts"></div>
+    </div>
+  </section>
+
+  <!-- Verlauf -->
+  <section class="view" id="view-verlauf" aria-label="Verlauf" hidden>
+    <div id="history" class="view"></div>
+  </section>
+
+  <!-- Daten -->
+  <section class="view" id="view-daten" aria-label="Daten" hidden>
+    <div class="cols">
+      <div class="card">
+        <h2>Export</h2>
+        <p class="text muted" id="export-info"></p>
+        <div class="btnrow">
+          <button class="btn sm" type="button" id="dl-csv" hidden>CSV herunterladen</button>
+          <button class="btn sm" type="button" id="dl-json" hidden>JSON herunterladen</button>
+          <button class="btn sm ghost" type="button" id="cp-csv">CSV kopieren</button>
+          <button class="btn sm ghost" type="button" id="cp-json">JSON kopieren</button>
+        </div>
+        <p class="small muted text">CSV öffnet sich in Excel oder Numbers, eine Zeile pro Eintrag. JSON ist die vollständige Sicherung und lässt sich hier wieder einlesen.</p>
+        <textarea class="inp" id="export-fallback" readonly hidden aria-label="Exportierte Daten zum Kopieren"></textarea>
+        <h3>Sicherung einlesen</h3>
+        <p class="small muted text">Wähle eine JSON-Datei aus einem früheren Export. Vorhandene Einträge bleiben erhalten.</p>
+        <input class="inp" type="file" id="import-file" accept=".json,application/json" aria-label="JSON-Sicherung auswählen">
+      </div>
+
+      <div class="card">
+        <h2>Baby</h2>
+        <div class="set">
+          <label class="field" for="b-name">Name (freiwillig)
+            <input class="inp" id="b-name" type="text" maxlength="40" autocomplete="off">
+          </label>
+          <label class="field" for="b-birth">Geburtsdatum (freiwillig)
+            <input class="inp" id="b-birth" type="date">
+          </label>
+          <p class="small muted text">Mit dem Geburtsdatum zeigt das Tagebuch den Lebenstag an.</p>
+        </div>
+
+        <h2>Hinweise</h2>
+        <div class="set">
+          <p class="small muted text">Hinweise kommen nur zwischen 06:00 und 21:00 Uhr und nur, solange das Tagebuch geöffnet ist.</p>
+          <label class="checkrow"><input type="checkbox" id="p-entry"><span>Hinweis, wenn ein Eintrag gemacht wurde<br><span class="small muted" style="font-weight:400">auch für Einträge von einem anderen Gerät</span></span></label>
+          <label class="field" for="p-remind">Erinnern, wenn länger kein Eintrag gemacht wurde
+            <select class="inp" id="p-remind">
+              <option value="0">Aus</option>
+              <option value="2">nach 2 Stunden</option>
+              <option value="3">nach 3 Stunden</option>
+              <option value="4">nach 4 Stunden</option>
+            </select>
+          </label>
+          <label class="checkrow"><input type="checkbox" id="p-sound"><span>Leiser Ton beim Hinweis</span></label>
+          <div>
+            <button class="btn sm ghost" type="button" id="p-system" hidden>Systembenachrichtigungen erlauben</button>
+            <p class="small muted text" id="p-system-info"></p>
+          </div>
+        </div>
+
+        <h2>Speicher</h2>
+        <p class="small muted text" id="storage-info"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="tip" hidden></div>
+
+<script>
+'use strict';
+/* ---------- helpers ---------- */
+const LS_KEY = 'babytagebuch.v1';
+const QUIET_FROM = 6, QUIET_TO = 21;           // Hinweise nur 06:00–21:00
+const DAY = 864e5;
+const VIEWS = ['erfassen', 'uebersicht', 'verlauf', 'daten'];
+const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const WDL = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const $ = id => document.getElementById(id);
+const p2 = n => String(n).padStart(2, '0');
+
+function h(tag, props, ...kids) {
+  const n = document.createElement(tag);
+  for (const k in props || {}) {
+    const v = props[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') n.className = v;
+    else if (k === 'text') n.textContent = v;
+    else if (k === 'style') n.style.cssText = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) n.append(c.nodeType ? c : document.createTextNode(c));
+  return n;
+}
+function s(tag, attrs, ...kids) {
+  const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs || {}) if (attrs[k] != null) n.setAttribute(k, attrs[k]);
+  for (const c of kids.flat()) if (c != null) n.append(c.nodeType ? c : document.createTextNode(c));
+  return n;
+}
+const startOfDay = ts => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const addDays = (ts, n) => { const d = new Date(ts); d.setDate(d.getDate() + n); return d.getTime(); };
+const dayKey = ts => { const d = new Date(ts); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
+const fmtTime = ts => { const d = new Date(ts); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+const fmtDM = ts => { const d = new Date(ts); return `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.`; };
+const fmtDay = ts => `${WD[new Date(ts).getDay()]} ${fmtDM(ts)}`;
+const fmtDayLong = ts => { const d = new Date(ts); return `${WDL[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]}`; };
+const nf0 = new Intl.NumberFormat('de-CH', { maximumFractionDigits: 0 });
+const nf1 = new Intl.NumberFormat('de-CH', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const fmtNum = (v, dec) => (dec ? nf1 : nf0).format(v);
+const fmtCm = v => (Number.isInteger(v) ? nf0 : nf1).format(v);
+function dur(ms) {
+  const m = Math.max(0, Math.round(ms / 6e4));
+  if (m < 60) return `${m} min`;
+  if (m < 48 * 60) return `${Math.floor(m / 60)} h ${p2(m % 60)} min`;
+  return `${Math.floor(m / 1440)} Tagen`;
+}
+function relDay(ts) {
+  const diff = Math.round((startOfDay(Date.now()) - startOfDay(ts)) / DAY);
+  return diff === 0 ? 'Heute' : diff === 1 ? 'Gestern' : fmtDay(ts);
+}
+const numOrNull = v => (typeof v === 'number' && isFinite(v) ? v : null);
+const newId = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+
+/* ---------- state ---------- */
+const S = {
+  entries: new Map(),      // id -> entry, gelöschte bleiben als Markierung (deleted: true)
+  pending: new Set(),      // ids, die noch nicht im Sync-Speicher bestätigt sind
+  baby: { name: '', birth: '', updated: 0 },
+  babyPending: false,
+  prefs: { onEntry: true, remind: 3, sound: false, range: 14 },
+  tog: { left: false, right: false, urine: false, stool: false },
+  sleep: null,             // 'start' = eingeschlafen, 'end' = aufgewacht
+  editId: null,
+  timeEdited: false,       // true: gewählte Zeit bleibt stehen, bis «Jetzt» gedrückt oder die Seite neu geladen wird
+  prevTime: null,          // Zeitwahl vor dem Bearbeiten eines Eintrags
+  view: 'erfassen',
+  demo: false,
+  histDays: 14,
+  tables: new Set(),
+  localOk: true,
+  remindedFor: 0,
+};
+let DEMO = [];
+let listCache = null;
+
+function clean(r, id, bucket) {
+  const ts = +r.ts;
+  return {
+    id, b: typeof r.b === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.b) ? r.b : (bucket || dayKey(+r.created || ts)),
+    ts, created: +r.created || ts, updated: +r.updated || 0, deleted: !!r.deleted,
+    left: !!r.left, right: !!r.right, urine: !!r.urine, stool: !!r.stool,
+    sleep: r.sleep === 'start' || r.sleep === 'end' ? r.sleep : null,
+    temp: numOrNull(r.temp), weight: numOrNull(r.weight), height: numOrNull(r.height),
+    note: typeof r.note === 'string' ? r.note.slice(0, 2000) : '',
+  };
+}
+function loadLocal() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    for (const e of d.entries || []) if (e && typeof e.id === 'string' && isFinite(+e.ts)) S.entries.set(e.id, clean(e, e.id));
+    S.pending = new Set((d.pending || []).filter(id => S.entries.has(id)));
+    if (d.baby) S.baby = { name: String(d.baby.name || ''), birth: String(d.baby.birth || ''), updated: +d.baby.updated || 0 };
+    S.babyPending = !!d.babyPending;
+    Object.assign(S.prefs, d.prefs || {});
+  } catch { S.localOk = false; }
+}
+function saveLocal() {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify({ v: 1, entries: [...S.entries.values()], pending: [...S.pending], baby: S.baby, babyPending: S.babyPending, prefs: S.prefs }));
+    S.localOk = true;
+  } catch { S.localOk = false; }
+}
+const realList = () => listCache || (listCache = [...S.entries.values()].filter(e => !e.deleted).sort((a, b) => b.ts - a.ts));
+const viewList = () => (S.demo ? DEMO : realList());   // neueste zuerst
+const hasData = e => e.left || e.right || e.urine || e.stool || !!e.sleep || e.temp != null || e.weight != null || e.height != null || !!e.note;
+
+/* Schlafphasen: von «Eingeschlafen» bis zum nächsten «Aufgewacht». Ein zweites «Eingeschlafen» ohne
+   «Aufgewacht» dazwischen ersetzt das erste; eine offene Phase läuft bis jetzt, höchstens 12 Stunden. */
+function sleepPeriods(list) {
+  const ev = list.filter(e => e.sleep).sort((a, b) => a.ts - b.ts), out = [], now = Date.now();
+  let start = null;
+  for (const e of ev) {
+    if (e.sleep === 'start') start = e.ts;
+    else if (start !== null) { if (e.ts > start) out.push({ start, end: e.ts, open: false }); start = null; }
+  }
+  if (start !== null && start < now && now - start < 12 * 36e5) out.push({ start, end: now, open: true });
+  return out;
+}
+const overlap = (p, a, b) => Math.max(0, Math.min(p.end, b) - Math.max(p.start, a));
+function sleepState(list) {
+  const last = list.find(e => e.sleep);          // list: neueste zuerst
+  if (!last) return '';
+  const ago = Date.now() - last.ts;
+  if (ago < 0) return '';
+  return last.sleep === 'start' ? (ago < 12 * 36e5 ? `Schläft seit ${dur(ago)}` : 'Aufwachen nicht eingetragen') : `Wach seit ${dur(ago)}`;
+}
+
+function putEntries(list) {
+  for (const e of list) { S.entries.set(e.id, e); S.pending.add(e.id); }
+  listCache = null;
+  saveLocal();
+  flush();
+  render();
+}
+
+/* ---------- sync (gleicher Stand auf Handy und Computer) ---------- */
+const Sync = { db: null, ready: false, busy: false, dead: false, writable: true, failed: false, invalid: 0, known: new Set(), slow: false, retry: 0 };
+function setSyncPill() {
+  const el = $('sync');
+  let txt = 'Nur dieses Gerät', cls = '', title = 'Die Einträge liegen im Speicher dieses Browsers.';
+  if (Sync.db && !Sync.dead) {
+    if (!Sync.writable) { txt = 'Nur lesen'; cls = 'warn'; title = 'Neue Einträge bleiben auf diesem Gerät, weil du hier keine Schreibrechte hast.'; }
+    else if (!Sync.ready) { txt = Sync.slow ? 'Nicht erreichbar' : 'Verbinde…'; cls = Sync.slow ? 'warn' : 'busy'; title = 'Der gemeinsame Speicher antwortet noch nicht. Einträge werden auf diesem Gerät gesichert und später nachgetragen.'; }
+    else if (S.pending.size || S.babyPending) { txt = Sync.failed ? 'Wird nachgetragen' : 'Sichert…'; cls = 'busy'; title = 'Einträge sind auf diesem Gerät gesichert und werden mit deinen anderen Geräten abgeglichen.'; }
+    else { txt = 'Gesichert'; cls = 'ok'; title = 'Alle Einträge sind gesichert und auf deinen Geräten gleich.'; }
+  } else if (!S.localOk) { txt = 'Speicher gesperrt'; cls = 'warn'; title = 'Dieser Browser lässt kein Speichern zu. Einträge gehen beim Schliessen verloren.'; }
+  el.textContent = txt; el.className = 'pill ' + cls; el.title = title;
+  const info = $('storage-info');
+  if (info) info.textContent = title + (Sync.db && !Sync.dead && Sync.writable ? ' Öffne das Tagebuch auf dem Handy und am Computer mit demselben Konto, dann siehst du überall dieselben Einträge.' : '');
+}
+async function initSync() {
+  setSyncPill();
+  if (!window.claude || typeof window.claude.use !== 'function') return;
+  let db = null;
+  try { db = await window.claude.use('db'); } catch {}
+  if (!db) return;
+  Sync.db = db; setSyncPill();
+  const timer = setTimeout(() => { if (!Sync.ready) { Sync.slow = true; setSyncPill(); } }, 10000);
+  try {
+    db.collection('days').onSnapshot(snap => {
+      const wasReady = Sync.ready;
+      onDays(snap, wasReady);
+      if (!snap.metadata.fromCache) { clearTimeout(timer); Sync.ready = true; Sync.slow = false; flush(); }
+      setSyncPill();
+    }, () => { clearTimeout(timer); Sync.dead = true; setSyncPill(); });
+    db.doc('meta/baby').onSnapshot(snap => {
+      if (!snap.exists || S.babyPending) return;
+      const d = snap.data() || {};
+      if ((+d.updated || 0) > S.baby.updated) {
+        S.baby = { name: String(d.name || '').slice(0, 40), birth: /^\d{4}-\d{2}-\d{2}$/.test(d.birth) ? d.birth : '', updated: +d.updated };
+        saveLocal(); fillSettings(); render();
+      }
+    }, () => {});
+  } catch { Sync.dead = true; setSyncPill(); }
+}
+function onDays(snap, wasReady) {
+  const confirmed = !snap.metadata.fromCache;
+  const seen = new Set(), fresh = [];
+  let changed = false;
+  if (confirmed) Sync.known = new Set(snap.docs.map(d => d.id));
+  for (const doc of snap.docs) {
+    const map = (doc.data() || {}).e;
+    if (!map || typeof map !== 'object') continue;
+    for (const id in map) {
+      const r = map[id];
+      if (!r || typeof r !== 'object' || !isFinite(+r.ts)) continue;
+      seen.add(id);
+      if (S.pending.has(id)) continue;                    // lokale Änderung gewinnt, bis sie gesichert ist
+      const l = S.entries.get(id);
+      if (!l || (+r.updated || 0) > (l.updated || 0)) {
+        const e = clean(r, id, doc.id);
+        S.entries.set(id, e); changed = true;
+        if (!l && !e.deleted) fresh.push(e);
+      }
+    }
+  }
+  if (confirmed) for (const [id] of S.entries) if (!seen.has(id) && !S.pending.has(id)) { S.pending.add(id); changed = true; }
+  if (!changed) return;
+  listCache = null; saveLocal(); render();
+  if (wasReady && S.prefs.onEntry) {
+    const recent = fresh.filter(e => Date.now() - e.created < 15 * 6e4);
+    if (recent.length && inWindow()) {
+      const e = recent[0];
+      toast(`Neuer Eintrag von einem anderen Gerät: ${fmtTime(e.ts)} · ${describe(e)}`);
+      notify('Neuer Eintrag im Babytagebuch', `${fmtTime(e.ts)} · ${describe(e)}`);
+    }
+  }
+}
+async function flush() {
+  if (!Sync.db || !Sync.ready || Sync.dead || !Sync.writable || Sync.busy) return setSyncPill();
+  if (!S.pending.size && !S.babyPending) { Sync.failed = false; return setSyncPill(); }
+  Sync.busy = true; setSyncPill();
+  let failed = false;
+  try {
+    const groups = new Map();
+    for (const id of [...S.pending]) {
+      const e = S.entries.get(id);
+      if (!e) { S.pending.delete(id); continue; }
+      if (!groups.has(e.b)) groups.set(e.b, {});
+      groups.get(e.b)[id] = e;
+    }
+    for (const [b, map] of groups) {
+      const ref = Sync.db.doc('days/' + b);
+      const body = { e: JSON.parse(JSON.stringify(map)) };
+      const sent = Object.keys(map).map(id => [id, map[id].updated]);
+      try {
+        let exists = Sync.known.has(b);
+        if (!exists) {
+          const snap = await ref.get();
+          if (snap.exists) exists = true;
+          else if (snap.metadata && snap.metadata.fromCache) throw { code: 'unavailable' };
+        }
+        if (exists) await ref.update(body); else await ref.set(body);
+        Sync.known.add(b); Sync.invalid = 0;
+        for (const [id, upd] of sent) { const cur = S.entries.get(id); if (cur && cur.updated === upd) S.pending.delete(id); }
+      } catch (err) {
+        failed = true;
+        const code = err && err.code;
+        if (code === 'invalid_argument') { Sync.known.delete(b); if (++Sync.invalid >= 3) Sync.writable = false; }
+        else if (code === 'quota_exceeded') { Sync.writable = false; toast('Der gemeinsame Speicher ist voll. Neue Einträge bleiben auf diesem Gerät. Exportiere die Daten unter «Daten».'); }
+        else if (code === 'revoked' || code === 'not_granted') Sync.dead = true;
+      }
+    }
+    if (S.babyPending && Sync.writable && !Sync.dead) {
+      try { const sentAt = S.baby.updated; await Sync.db.doc('meta/baby').set({ name: S.baby.name, birth: S.baby.birth, updated: sentAt }); if (S.baby.updated === sentAt) S.babyPending = false; }
+      catch { failed = true; }
+    }
+  } finally { Sync.busy = false; saveLocal(); }
+  Sync.failed = failed;
+  setSyncPill();
+  if (failed) { clearTimeout(Sync.retry); Sync.retry = setTimeout(flush, 20000); }
+  else if (S.pending.size || S.babyPending) flush();
+}
+
+/* ---------- Hinweise ---------- */
+const inWindow = (d = new Date()) => d.getHours() >= QUIET_FROM && d.getHours() < QUIET_TO;
+let audio = null;
+function unlockAudio() { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch {} }
+function chime() {
+  if (!audio) return;
+  try {
+    [[659, 0], [880, .16]].forEach(([f, at]) => {
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + .5);
+      o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .55);
+    });
+  } catch {}
+}
+function notify(title, body) {
+  if (!inWindow()) return;
+  if (S.prefs.sound) chime();
+  try { if ('Notification' in window && Notification.permission === 'granted') new Notification(title, { body, tag: 'babytagebuch' }); } catch {}
+}
+function toast(text, action, fn) {
+  const t = h('div', { class: 'toast' }, h('span', { text }));
+  if (action) t.append(h('button', { type: 'button', text: action, onclick: () => { t.remove(); fn(); } }));
+  const box = $('toasts');
+  while (box.children.length > 1) box.firstChild.remove();
+  box.append(t);
+  setTimeout(() => t.remove(), action ? 8000 : 5000);
+}
+function describe(e) {
+  const a = [];
+  if (e.left && e.right) a.push('Trinken links und rechts'); else if (e.left) a.push('Trinken links'); else if (e.right) a.push('Trinken rechts');
+  if (e.urine) a.push('Urin');
+  if (e.stool) a.push('Stuhl');
+  if (e.sleep) a.push(e.sleep === 'start' ? 'Eingeschlafen' : 'Aufgewacht');
+  if (e.temp != null) a.push(`${nf1.format(e.temp)} °C`);
+  if (e.weight != null) a.push(`${nf0.format(e.weight)} g`);
+  if (e.height != null) a.push(`${fmtCm(e.height)} cm`);
+  if (e.note) a.push('Bemerkung');
+  return a.join(', ');
+}
+function checkReminder() {
+  const box = $('remind');
+  const last = realList()[0];
+  const hrs = +S.prefs.remind || 0;
+  const due = last && hrs > 0 && inWindow() && Date.now() - last.ts >= hrs * 36e5 && !S.editId;
+  box.hidden = !due;
+  if (!due) return;
+  $('remind-txt').textContent = `Seit ${dur(Date.now() - last.ts)} kein Eintrag. Der letzte war ${relDay(last.ts).toLowerCase()} um ${fmtTime(last.ts)}.`;
+  if (S.remindedFor !== last.ts) { S.remindedFor = last.ts; notify('Babytagebuch', `Seit ${dur(Date.now() - last.ts)} kein Eintrag.`); }
+}
+
+/* ---------- Formular ---------- */
+function parseNum(str) {
+  const t = String(str).trim().replace(/[’'\s]/g, '').replace(',', '.');
+  if (!t) return null;
+  return /^\d+(\.\d+)?$/.test(t) ? parseFloat(t) : NaN;
+}
+function setClock() {
+  if (S.timeEdited) return;
+  const now = Date.now();
+  $('f-date').value = dayKey(now); $('f-time').value = fmtTime(now);
+  $('f-date').max = dayKey(now);
+}
+function inputTs() {
+  const d = $('f-date').value.split('-').map(Number), t = $('f-time').value.split(':').map(Number);
+  if (d.length !== 3 || t.length < 2 || [...d, ...t].some(n => !isFinite(n))) return NaN;
+  return new Date(d[0], d[1] - 1, d[2], t[0], t[1]).getTime();
+}
+function setTimeInputs(ts) { $('f-date').value = dayKey(ts); $('f-time').value = fmtTime(ts); }
+function readForm() {
+  const v = { ...S.tog, sleep: S.sleep, temp: parseNum($('f-temp').value), weight: parseNum($('f-weight').value), height: parseNum($('f-height').value), note: $('f-note').value.trim() };
+  const err = {};
+  if (v.temp !== null && !(v.temp >= 30 && v.temp <= 45)) err.temp = 'Bitte eine Temperatur zwischen 30 und 45 °C eingeben, z. B. 37.2.';
+  if (v.weight !== null && !(v.weight >= 300 && v.weight <= 30000)) err.weight = 'Bitte das Gewicht in Gramm eingeben, z. B. 3450.';
+  if (v.height !== null && !(v.height >= 20 && v.height <= 130)) err.height = 'Bitte die Grösse in Zentimetern eingeben, z. B. 51.';
+  let ts = Date.now();
+  if (S.timeEdited) {
+    ts = inputTs();
+    if (!isFinite(ts)) err.time = 'Bitte Datum und Uhrzeit vollständig angeben.';
+    else if (ts > Date.now() + 5 * 6e4) err.time = 'Diese Zeit liegt in der Zukunft. Bitte korrigieren.';
+  }
+  const any = v.left || v.right || v.urine || v.stool || !!v.sleep || v.temp !== null || v.weight !== null || v.height !== null || !!v.note;
+  return { v, err, any, ts, ok: any && !Object.keys(err).length };
+}
+function updateForm() {
+  const r = readForm();
+  for (const k of ['time', 'temp', 'weight', 'height']) {
+    const box = $('e-' + k); box.hidden = !r.err[k]; box.textContent = r.err[k] || '';
+    if (k !== 'time') $('f-' + k).classList.toggle('bad', !!r.err[k]);
+  }
+  for (const k in S.tog) $('t-' + k).setAttribute('aria-pressed', String(S.tog[k]));
+  for (const k of ['start', 'end']) $('t-sleep-' + k).setAttribute('aria-pressed', String(S.sleep === k));
+  $('t-now').setAttribute('aria-pressed', String(!S.timeEdited));
+  $('t-now').classList.toggle('cta', S.timeEdited);
+  $('h-time').textContent = S.editId ? 'Zeit dieses Eintrags' : S.timeEdited ? 'Gewählte Zeit bleibt. Das Uhr-Symbol setzt auf jetzt.' : 'Läuft mit der aktuellen Zeit mit.';
+  $('save').disabled = !r.ok;
+  $('save').textContent = S.editId ? 'Änderungen speichern' : 'Eintrag speichern';
+  $('form-title').textContent = S.editId ? 'Eintrag bearbeiten' : 'Neuer Eintrag';
+  $('cancel-edit').hidden = $('delete-edit').hidden = !S.editId;
+  $('save-hint').textContent = !r.any ? 'Wähle mindestens einen Wert, dann kannst du speichern.'
+    : !r.ok ? 'Bitte die markierten Angaben korrigieren.'
+    : `Wird gespeichert: ${describe({ ...r.v })}`;
+}
+function resetForm() {
+  S.tog = { left: false, right: false, urine: false, stool: false };
+  S.sleep = null;
+  if (S.editId && S.prevTime) {                       // nach dem Bearbeiten: Zeitwahl von vorher wiederherstellen
+    S.timeEdited = S.prevTime.edited;
+    if (S.timeEdited) { $('f-date').value = S.prevTime.date; $('f-time').value = S.prevTime.time; }
+  }
+  S.editId = null; S.prevTime = null;                   // eine gewählte Zeit bleibt nach dem Speichern stehen
+  for (const k of ['temp', 'weight', 'height', 'note']) $('f-' + k).value = '';
+  setClock(); updateForm();
+}
+function saveEntry() {
+  const r = readForm();
+  if (!r.ok) return updateForm();
+  const now = Date.now();
+  const old = S.editId ? S.entries.get(S.editId) : null;
+  const e = old
+    ? { ...old, ...r.v, ts: r.ts, updated: now, deleted: false }
+    : { id: newId(), b: dayKey(now), ts: r.ts, created: now, updated: now, deleted: false, ...r.v };
+  if (S.demo) setDemo(false);
+  const wasEdit = !!old;
+  resetForm();
+  putEntries([e]);
+  const text = `${wasEdit ? 'Geändert' : 'Gespeichert'}: ${relDay(e.ts)} ${fmtTime(e.ts)} · ${describe(e)}`;
+  toast(text, 'Rückgängig', () => putEntries([wasEdit ? { ...old, updated: Date.now() } : { ...e, deleted: true, updated: Date.now() }]));
+  if (S.prefs.onEntry) notify('Eintrag gespeichert', `${fmtTime(e.ts)} · ${describe(e)}`);
+}
+function startEdit(id) {
+  const e = S.entries.get(id);
+  if (!e || e.deleted) return;
+  if (!S.editId) S.prevTime = { edited: S.timeEdited, date: $('f-date').value, time: $('f-time').value };
+  S.editId = id; S.timeEdited = true;
+  S.tog = { left: e.left, right: e.right, urine: e.urine, stool: e.stool };
+  S.sleep = e.sleep || null;
+  setTimeInputs(e.ts);
+  $('f-temp').value = e.temp != null ? e.temp.toFixed(1) : '';
+  $('f-weight').value = e.weight != null ? String(e.weight) : '';
+  $('f-height').value = e.height != null ? String(e.height) : '';
+  $('f-note').value = e.note || '';
+  updateForm();
+  if (S.view !== 'erfassen') location.hash = 'erfassen';
+  checkReminder();
+  $('entry-form').scrollIntoView({ block: 'start' });
+  $('form-title').focus?.();
+}
+function deleteEntry(id) {
+  const e = S.entries.get(id);
+  if (!e) return;
+  resetForm();
+  putEntries([{ ...e, deleted: true, updated: Date.now() }]);
+  toast(`Gelöscht: ${relDay(e.ts)} ${fmtTime(e.ts)} · ${describe(e)}`, 'Rückgängig', () => putEntries([{ ...e, deleted: false, updated: Date.now() }]));
+}
+
+/* ---------- Listen ---------- */
+const MOON = '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg>', SUN = '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" stroke="none"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5" fill="none"/></svg>';
+const PENCIL = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15l.7-3.2L12.2 3.3a1.4 1.4 0 0 1 2 0l.5.5a1.4 1.4 0 0 1 0 2L6.2 14.3 3 15z"/><path d="M11 4.5l2.5 2.5"/></svg>';
+function chip(text, color, icon) {
+  const c = h('span', { class: 'chip' }, color && h('i', { style: `--c:var(${color})` }));
+  if (icon) c.innerHTML = icon;                    // feste Symbole aus diesem Skript
+  c.append(text);
+  return c;
+}
+function entryRow(e, withDay) {
+  const chips = [];
+  if (e.left) chips.push(chip('Links', '--c-left'));
+  if (e.right) chips.push(chip('Rechts', '--c-right'));
+  if (e.urine) chips.push(chip('Urin', '--c-urine'));
+  if (e.stool) chips.push(chip('Stuhl', '--c-stool'));
+  if (e.sleep) chips.push(e.sleep === 'start' ? chip('Eingeschlafen', null, MOON) : chip('Aufgewacht', null, SUN));
+  if (e.temp != null) chips.push(chip(`${nf1.format(e.temp)} °C`));
+  if (e.weight != null) chips.push(chip(`${nf0.format(e.weight)} g`));
+  if (e.height != null) chips.push(chip(`${fmtCm(e.height)} cm`));
+  const time = h('time', { class: 'e-time', datetime: new Date(e.ts).toISOString() }, fmtTime(e.ts), withDay && h('small', { text: relDay(e.ts) }));
+  let btn = null;
+  if (!S.demo) { btn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Eintrag von ${relDay(e.ts)} ${fmtTime(e.ts)} bearbeiten`, title: 'Bearbeiten', onclick: () => startEdit(e.id) }); btn.innerHTML = PENCIL; }
+  return h('li', { class: 'entry' }, time, h('div', { class: 'e-body' }, chips.length ? h('div', { class: 'chips' }, chips) : null, e.note ? h('p', { class: 'e-note', text: e.note }) : null), btn);
+}
+function lifeDay(ts) {
+  if (!S.baby.birth || S.demo) return null;
+  const b = S.baby.birth.split('-').map(Number), start = new Date(b[0], b[1] - 1, b[2]).getTime();
+  const n = Math.round((startOfDay(ts) - start) / DAY) + 1;
+  return n >= 1 ? n : null;
+}
+function renderRecent() {
+  const list = realList().slice(0, 6), box = $('recent');
+  box.replaceChildren(...(list.length ? list.map(e => entryRow(e, true)) : [h('li', { class: 'empty', text: 'Noch keine Einträge. Dein erster Eintrag erscheint hier.' })]));
+}
+function renderHints() {
+  const list = realList(), now = Date.now(), today = startOfDay(now);
+  const feed = list.find(e => e.left || e.right);
+  $('h-feed').textContent = feed ? `Zuletzt ${feed.left && feed.right ? 'beide Seiten' : feed.left ? 'links' : 'rechts'}, vor ${dur(now - feed.ts)}` : '';
+  const td = list.filter(e => e.ts >= today);
+  const u = td.filter(e => e.urine).length, st = td.filter(e => e.stool).length;
+  $('h-diaper').textContent = u || st ? `Heute ${u}× Urin, ${st}× Stuhl` : '';
+  $('h-sleep').textContent = sleepState(list);
+  const lt = list.find(e => e.temp != null), lw = list.find(e => e.weight != null), lh = list.find(e => e.height != null);
+  const lastVals = [lt && `${nf1.format(lt.temp)} °C`, lw && `${nf0.format(lw.weight)} g`, lh && `${fmtCm(lh.height)} cm`].filter(Boolean);
+  $('h-meas').textContent = lastVals.length ? `Zuletzt ${lastVals.join(' · ')}` : '';
+  const ld = lifeDay(now);
+  $('brand-sub').textContent = [S.baby.name, ld ? `Lebenstag ${ld}` : (S.baby.name ? '' : 'Die ersten Wochen')].filter(Boolean).join(' · ');
+}
+function renderHistory() {
+  const box = $('history'), list = viewList();
+  if (!list.length) {
+    box.replaceChildren(h('div', { class: 'card' }, h('h2', { text: 'Noch keine Einträge' }), h('p', { class: 'text muted', text: 'Hier steht später jeder Eintrag, nach Tagen geordnet. Du kannst jeden Eintrag nachträglich ändern oder löschen.' }),
+      h('div', { class: 'btnrow' }, h('button', { class: 'btn sm ghost', type: 'button', text: 'Mit Beispieldaten ansehen', onclick: () => setDemo(true) }))));
+    return;
+  }
+  const periods = sleepPeriods(list);
+  const groups = new Map();
+  for (const e of list) { const k = startOfDay(e.ts); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
+  const keys = [...groups.keys()], out = [];
+  for (const k of keys.slice(0, S.histDays)) {
+    const g = groups.get(k);
+    const feeds = g.filter(e => e.left || e.right).length, u = g.filter(e => e.urine).length, st = g.filter(e => e.stool).length;
+    const ld = lifeDay(k), slp = periods.reduce((sum, p) => sum + overlap(p, k, addDays(k, 1)), 0);
+    out.push(h('div', { class: 'card' },
+      h('div', { class: 'dayhead' }, h('h2', { text: fmtDayLong(k) + (ld ? ` · Lebenstag ${ld}` : '') }), h('span', { class: 'small muted', text: `${feeds}× Trinken · ${u}× Urin · ${st}× Stuhl` + (slp ? ` · ${dur(slp)} Schlaf` : '') })),
+      h('ul', { class: 'entries' }, g.map(e => entryRow(e, false)))));
+  }
+  if (keys.length > S.histDays) out.push(h('button', { class: 'btn ghost', type: 'button', text: 'Ältere Einträge anzeigen', onclick: () => { S.histDays += 14; renderHistory(); } }));
+  box.replaceChildren(...out);
+}
+
+/* ---------- Übersicht ---------- */
+function showTip(x, y, title, rows) {
+  const t = $('tip');
+  t.replaceChildren(h('div', { class: 'tip-t', text: title }), ...rows.map(r => h('div', { class: 'tip-r' }, r.color && h('span', { class: 'key', style: `--c:var(${r.color})` }), h('strong', { text: r.value }), h('span', { text: r.label }))));
+  t.hidden = false;
+  const w = t.offsetWidth, hh = t.offsetHeight;
+  let L = x + 14, T = y - hh - 12;
+  if (L + w > innerWidth - 8) L = x - w - 14;
+  if (L < 8) L = 8;
+  if (T < 8) T = y + 18;
+  t.style.left = L + 'px'; t.style.top = T + 'px';
+}
+const hideTip = () => { $('tip').hidden = true; };
+function niceStep(span, target) {
+  const raw = span / target, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+}
+const emptyPlot = text => h('p', { class: 'empty', text });
+const barPath = (x, y, w, hh, r) => { r = Math.max(0, Math.min(r, w / 2, hh)); return `M${x},${y + hh}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + hh}Z`; };
+function plotWidth(plot) { return Math.max(260, Math.floor(plot.clientWidth || 600)); }
+
+function drawCols(plot, days, a, b, o) {
+  plot.replaceChildren();
+  const fmt = o.fmt || String, short = o.short || fmt, bv = b ? b.vals : days.map(() => 0);
+  const tot = days.map((_, i) => a.vals[i] + bv[i]), max = Math.max(0, ...tot);
+  if (!max) return plot.append(emptyPlot('In diesem Zeitraum gibt es dazu noch keine Einträge.'));
+  const W = plotWidth(plot), H = 196, m = { l: 30, r: 10, t: 18, b: 24 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const step = Math.max(1, niceStep(max, 4)), yMax = Math.ceil(max / step) * step, y = v => m.t + ih - (v / yMax) * ih;
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'group', 'aria-label': o.aria });
+  for (let t = 0; t <= yMax; t += step) svg.append(s('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), class: t ? 'grid' : 'axis' }), s('text', { x: m.l - 6, y: y(t) + 4, class: 'tick', 'text-anchor': 'end' }, String(t)));
+  const band = iw / days.length, bw = Math.max(2, Math.min(24, band - 2)), every = Math.ceil(46 / band);
+  days.forEach((d, i) => {
+    const cx = m.l + band * i + band / 2, x = cx - bw / 2, va = a.vals[i], vb = bv[i];
+    const g = s('g', { class: 'col', tabindex: 0, role: 'img', 'aria-label': `${d.long}: ${a.label} ${fmt(va)}` + (b ? `, ${b.label} ${fmt(vb)}` : '') });
+    g.append(s('rect', { x: m.l + band * i, y: m.t, width: band, height: ih, fill: 'transparent' }));
+    const y0 = y(0), ya = y(va), yb = y(va + vb);
+    if (va) g.append(s('path', { d: barPath(x, ya, bw, y0 - ya, vb ? 0 : 4), fill: `var(${a.color})` }));
+    if (vb) g.append(s('path', { d: barPath(x, yb, bw, Math.max(1, ya - yb - (va ? 2 : 0)), 4), fill: `var(${b.color})` }));
+    const rows = [{ color: a.color, value: fmt(va), label: a.label }];
+    if (b) rows.push({ color: b.color, value: fmt(vb), label: b.label });
+    g.addEventListener('pointermove', ev => showTip(ev.clientX, ev.clientY, d.long, rows));
+    g.addEventListener('pointerleave', hideTip);
+    g.addEventListener('focus', () => { const r = g.getBoundingClientRect(); showTip(r.left + r.width / 2, r.top + 20, d.long, rows); });
+    g.addEventListener('blur', hideTip);
+    svg.append(g);
+    if ((days.length - 1 - i) % every === 0) svg.append(s('text', { x: cx, y: H - 6, class: 'tick', 'text-anchor': i === days.length - 1 && band < 40 ? 'end' : 'middle' }, d.isToday ? 'heute' : d.short));
+    if (i === days.length - 1 && tot[i]) {                 // Wert nur am letzten Tag, und nur wenn er die Nachbarsäule nicht berührt
+      const txt = short(tot[i]), tw = txt.length * 7, hits = band < tw + 6 && i > 0 && tot[i - 1] > tot[i];
+      if (!hits) svg.append(s('text', { x: Math.min(cx, W - tw / 2), y: yb - 5, class: 'dl', 'text-anchor': 'middle' }, txt));
+    }
+  });
+  plot.append(svg);
+}
+
+function drawLine(plot, pts, o) {
+  plot.replaceChildren();
+  if (!pts.length) return plot.append(emptyPlot(o.empty));
+  const vals = pts.map(p => p.v);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (o.band) { lo = Math.min(lo, o.band[0]); hi = Math.max(hi, o.band[1]); }
+  const step = Math.max(o.minStep || 0, niceStep(Math.max(hi - lo, o.minStep || 1), 3));
+  let y0 = Math.floor(lo / step + 1e-9) * step, y1 = Math.ceil(hi / step - 1e-9) * step;
+  if (y1 - y0 < step / 2) { y0 -= step; y1 += step; }
+  const dec = step < 1 ? 1 : 0, ticks = [];
+  for (let t = y0; t <= y1 + step / 1000; t += step) ticks.push(+t.toFixed(4));
+  const W = plotWidth(plot), H = 210;
+  const m = { l: Math.max(...ticks.map(t => fmtNum(t, dec).length)) * 6.6 + 12, r: 14, t: 30, b: 24 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const X = ts => m.l + (ts - o.x0) / (o.x1 - o.x0) * iw, Y = v => m.t + ih - (v - y0) / (y1 - y0) * ih;
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: 'img', 'aria-label': o.aria });
+  if (o.band) svg.append(s('rect', { x: m.l, y: Y(o.band[1]), width: iw, height: Y(o.band[0]) - Y(o.band[1]), class: 'band' }), s('text', { x: m.l + 6, y: Y(o.band[1]) + 13, class: 'tick' }, o.bandLabel));
+  ticks.forEach((t, i) => svg.append(s('line', { x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t), class: i ? 'grid' : 'axis' }), s('text', { x: m.l - 6, y: Y(t) + 4, class: 'tick', 'text-anchor': 'end' }, fmtNum(t, dec))));
+  const nDays = Math.round((o.x1 - o.x0) / DAY), every = Math.max(1, Math.ceil(46 / (iw / nDays)));
+  for (let i = 0; i < nDays; i++) if ((nDays - 1 - i) % every === 0) { const t = addDays(o.x0, i); svg.append(s('text', { x: X(t + DAY / 2), y: H - 6, class: 'tick', 'text-anchor': 'middle' }, i === nDays - 1 ? 'heute' : fmtDM(t))); }
+  if (pts.length > 1) svg.append(s('path', { class: 'line', d: pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.ts).toFixed(1)},${Y(p.v).toFixed(1)}` ).join('') }));
+  const cross = s('line', { class: 'cross', y1: m.t, y2: m.t + ih, visibility: 'hidden' });
+  svg.append(cross);
+  pts.forEach((p, i) => { if (pts.length <= 40 || i === pts.length - 1) svg.append(s('circle', { class: 'dotm', cx: X(p.ts), cy: Y(p.v), r: 4 })); });
+  const last = pts[pts.length - 1], lx = X(last.ts), ly = Y(last.v), right = lx > W - 70;
+  const near = pts.slice(0, -1).filter(p => lx - X(p.ts) < 90), above = near.filter(p => Y(p.v) < ly - 3).length, below = near.filter(p => Y(p.v) > ly + 3).length;
+  const under = right && above > below && ly + 22 < m.t + ih;   // Beschriftung dorthin, wo die Linie nicht herkommt
+  svg.append(s('text', { class: 'dl', x: lx + (right ? -10 : 8), y: under ? ly + 20 : ly - 11, 'text-anchor': right ? 'end' : 'start' }, o.fmt(last.v)));
+  const hot = s('circle', { class: 'hot', r: 7, visibility: 'hidden' });
+  svg.append(hot);
+  let idx = pts.length - 1;
+  const show = i => {
+    idx = Math.max(0, Math.min(pts.length - 1, i));
+    const p = pts[idx], r = svg.getBoundingClientRect(), k = r.width / W;
+    cross.setAttribute('x1', X(p.ts)); cross.setAttribute('x2', X(p.ts)); cross.setAttribute('visibility', 'visible');
+    hot.setAttribute('cx', X(p.ts)); hot.setAttribute('cy', Y(p.v)); hot.setAttribute('visibility', 'visible');
+    showTip(r.left + X(p.ts) * k, r.top + Y(p.v) * k, `${fmtDay(p.ts)} · ${fmtTime(p.ts)}`, [{ color: '--c-measure', value: o.fmt(p.v), label: o.name }]);
+  };
+  const hide = () => { cross.setAttribute('visibility', 'hidden'); hot.setAttribute('visibility', 'hidden'); hideTip(); };
+  svg.addEventListener('pointermove', ev => {
+    const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * W / r.width;
+    let best = 0, bd = Infinity;
+    pts.forEach((p, i) => { const d = Math.abs(X(p.ts) - px); if (d < bd) { bd = d; best = i; } });
+    show(best);
+  });
+  svg.addEventListener('pointerleave', hide);
+  svg.addEventListener('focus', () => show(pts.length - 1));
+  svg.addEventListener('blur', hide);
+  svg.addEventListener('keydown', ev => { if (ev.key === 'ArrowLeft') { show(idx - 1); ev.preventDefault(); } else if (ev.key === 'ArrowRight') { show(idx + 1); ev.preventDefault(); } });
+  plot.append(svg);
+}
+
+function drawRhythm(plot, days, byDay, periods) {
+  plot.replaceChildren();
+  const D = days.slice(-30).reverse();
+  const W = plotWidth(plot), rowH = 30, m = { l: 68, r: 12, t: 22, b: 4 }, iw = W - m.l - m.r, H = m.t + rowH * D.length + m.b;
+  const X = hr => m.l + hr / 24 * iw;
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Tagesrhythmus: Zeitpunkte von Trinken und Ausscheidung pro Tag. Die Werte stehen in der Tabelle.' });
+  svg.append(s('rect', { class: 'nightz', x: X(0), y: m.t, width: X(QUIET_FROM) - X(0), height: rowH * D.length }), s('rect', { class: 'nightz', x: X(QUIET_TO), y: m.t, width: X(24) - X(QUIET_TO), height: rowH * D.length }));
+  [0, 6, 12, 18, 24].forEach(hr => svg.append(s('line', { class: 'grid', x1: X(hr), x2: X(hr), y1: m.t, y2: H - m.b }), s('text', { class: 'tick', x: X(hr), y: 13, 'text-anchor': hr === 0 ? 'start' : hr === 24 ? 'end' : 'middle' }, iw < 360 ? p2(hr) : `${p2(hr)} Uhr`)));
+  const marks = [], bars = [];
+  D.forEach((d, i) => {
+    const y = m.t + i * rowH;
+    for (const p of periods) {
+      if (!overlap(p, d.start, d.end)) continue;
+      const x1 = X(Math.max(0, (p.start - d.start) / 36e5)), x2 = X(Math.min(24, (p.end - d.start) / 36e5));
+      svg.append(s('rect', { class: 'sleepbar', x: x1, y: y + 3, width: Math.max(2, x2 - x1), height: rowH - 6, rx: 4 }));
+      bars.push({ x1, x2: Math.max(x2, x1 + 2), y1: y, y2: y + rowH, title: d.long, value: dur(p.end - p.start), label: `Schlaf, ${fmtTime(p.start)} bis ${p.open ? 'jetzt' : fmtTime(p.end)}` });
+    }
+    svg.append(s('line', { class: 'grid', x1: m.l, x2: W - m.r, y1: y + rowH, y2: y + rowH }), s('text', { class: 'rowlab', x: m.l - 10, y: y + rowH / 2 + 4, 'text-anchor': 'end' }, d.isToday ? 'Heute' : d.long));
+    for (const e of byDay.get(d.key) || []) {
+      const x = X(Math.max(0, Math.min(24, (e.ts - d.start) / 36e5)));
+      const add = (mx, my, color, label, node) => { svg.append(node); marks.push({ x: mx, y: my, color, title: `${d.long} · ${fmtTime(e.ts)}`, label }); };
+      const both = e.left && e.right, cy = y + 10;
+      if (e.left) add(x - (both ? 4 : 0), cy, '--c-left', 'Trinken links', s('circle', { class: 'mk', cx: x - (both ? 4 : 0), cy, r: 4.5, fill: 'var(--c-left)' }));
+      if (e.right) add(x + (both ? 4 : 0), cy, '--c-right', 'Trinken rechts', s('circle', { class: 'mk', cx: x + (both ? 4 : 0), cy, r: 4.5, fill: 'var(--c-right)' }));
+      const both2 = e.urine && e.stool, dy = y + 21;
+      if (e.urine) { const ux = x - (both2 ? 4.5 : 0); add(ux, dy, '--c-urine', 'Urin', s('rect', { class: 'mk', x: ux - 4, y: dy - 4, width: 8, height: 8, rx: 1.5, fill: 'var(--c-urine)' })); }
+      if (e.stool) { const sx = x + (both2 ? 4.5 : 0); add(sx, dy, '--c-stool', 'Stuhl', s('rect', { class: 'mk', x: sx - 3.6, y: dy - 3.6, width: 7.2, height: 7.2, rx: 1, fill: 'var(--c-stool)', transform: `rotate(45 ${sx} ${dy})` })); }
+    }
+  });
+  const hot = s('circle', { class: 'hot', r: 8, visibility: 'hidden' });
+  svg.append(hot);
+  svg.addEventListener('pointermove', ev => {
+    const r = svg.getBoundingClientRect(), k = W / r.width, px = (ev.clientX - r.left) * k, py = (ev.clientY - r.top) * k;
+    let best = null, bd = 16 * 16;
+    for (const mk of marks) { const d = (mk.x - px) ** 2 + (mk.y - py) ** 2; if (d < bd) { bd = d; best = mk; } }
+    if (!best) {
+      hot.setAttribute('visibility', 'hidden');
+      const bar = bars.find(q => px >= q.x1 && px <= q.x2 && py >= q.y1 && py <= q.y2);
+      return bar ? showTip(ev.clientX, ev.clientY, bar.title, [{ color: '--c-sleep', value: bar.value, label: bar.label }]) : hideTip();
+    }
+    hot.setAttribute('cx', best.x); hot.setAttribute('cy', best.y); hot.setAttribute('visibility', 'visible');
+    showTip(r.left + best.x / k, r.top + best.y / k, best.title, [{ color: best.color, value: best.label, label: '' }]);
+  });
+  svg.addEventListener('pointerleave', () => { hot.setAttribute('visibility', 'hidden'); hideTip(); });
+  plot.append(svg);
+}
+
+function tableEl(head, rows, numCols) {
+  return h('table', null,
+    h('thead', null, h('tr', null, head.map((t, i) => h('th', { class: numCols.includes(i) ? 'n' : null, scope: 'col', text: t })))),
+    h('tbody', null, rows.map(r => h('tr', null, r.map((t, i) => h('td', { class: numCols.includes(i) ? 'n' : null, text: String(t) }))))));
+}
+function chartCard(id, o) {
+  let fig = $(id);
+  if (!fig) {
+    fig = h('figure', { class: 'chart card' + (o.wide ? ' wide' : ''), id },
+      h('figcaption', { class: 'card-head' },
+        h('div', null, h('h3', null, o.title, h('span', { class: 'demo-tag', text: 'Beispiel' })), h('p', { class: 'sub' })),
+        h('button', { class: 'chipbtn', type: 'button', 'aria-pressed': 'false', text: 'Tabelle', onclick: ev => { S.tables.has(id) ? S.tables.delete(id) : S.tables.add(id); renderDash(); ev.currentTarget.focus(); } })),
+      h('div', { class: 'legend' }), h('div', { class: 'plot' }), h('div', { class: 'tablewrap' }));
+    $('charts').append(fig);
+  }
+  const [sub, legend, plot, tw] = [fig.querySelector('.sub'), fig.querySelector('.legend'), fig.querySelector('.plot'), fig.querySelector('.tablewrap')];
+  sub.textContent = o.sub;
+  legend.replaceChildren(...(o.legend || []).map(l => h('span', null, h('i', { class: l.shape || '', style: l.color ? `--c:var(${l.color})` : null }), l.label)));
+  legend.hidden = !(o.legend || []).length;
+  const asTable = S.tables.has(id);
+  fig.querySelector('button').setAttribute('aria-pressed', String(asTable));
+  plot.hidden = asTable; tw.hidden = !asTable;
+  if (asTable) { const t = o.table(); tw.replaceChildren(t.rows.length ? tableEl(t.head, t.rows, t.num || []) : emptyPlot('Noch keine Werte in diesem Zeitraum.')); }
+  else o.draw(plot);
+}
+function buildDays(list) {
+  const today = startOfDay(Date.now());
+  let n = +S.prefs.range || 0;
+  if (!n) { const first = list.length ? startOfDay(list[list.length - 1].ts) : today; n = Math.min(120, Math.max(7, Math.round((today - first) / DAY) + 1)); }
+  const days = [];
+  for (let i = n - 1; i >= 0; i--) { const st = addDays(today, -i); days.push({ key: dayKey(st), start: st, end: addDays(st, 1), short: fmtDM(st), long: fmtDay(st), isToday: i === 0 }); }
+  return days;
+}
+function tile(label, value, unit, sub, state) {
+  return h('div', { class: 'tile' }, h('span', { class: 't-label', text: label }), h('span', { class: 't-val' }, value, unit && h('small', { text: ' ' + unit })), sub && h('span', { class: 't-sub', text: sub }), state && h('span', { class: 'state' }, '▲ ', state));
+}
+function renderDash() {
+  const list = viewList();
+  $('dash-empty').hidden = !!list.length; $('dash').hidden = !list.length;
+  if (!list.length) return;
+  const now = Date.now(), today = startOfDay(now), td = list.filter(e => e.ts >= today && e.ts < today + DAY * 2);
+  const feed = list.find(e => e.left || e.right), feedsToday = td.filter(e => e.left || e.right);
+  const lt = list.find(e => e.temp != null), ws = list.filter(e => e.weight != null), lh = list.find(e => e.height != null);
+  const when = e => `${relDay(e.ts)} ${fmtTime(e.ts)}`;
+  const periods = sleepPeriods(list), sleepToday = periods.reduce((sum, p) => sum + overlap(p, today, addDays(today, 1)), 0), hasSleep = list.some(e => e.sleep);
+  const tiles = [
+    tile('Seit dem letzten Trinken', feed ? dur(now - feed.ts) : '–', '', feed ? `${feed.left && feed.right ? 'beide Seiten' : feed.left ? 'links' : 'rechts'} · ${when(feed)}` : 'noch kein Eintrag'),
+    tile('Trinken heute', String(feedsToday.length), '×', `links ${feedsToday.filter(e => e.left).length} · rechts ${feedsToday.filter(e => e.right).length}`),
+    tile('Urin heute', String(td.filter(e => e.urine).length), '×', 'nasse Windeln'),
+    tile('Stuhl heute', String(td.filter(e => e.stool).length), '×', 'Windeln mit Stuhl'),
+    tile('Schlaf heute', hasSleep ? dur(sleepToday) : '–', '', hasSleep ? sleepState(list) : 'noch kein Eintrag'),
+    tile('Temperatur', lt ? nf1.format(lt.temp) : '–', lt ? '°C' : '', lt ? when(lt) : 'noch keine Messung', lt && lt.temp >= 38 ? 'ab 38 °C' : null),
+    tile('Gewicht', ws[0] ? nf0.format(ws[0].weight) : '–', ws[0] ? 'g' : '', ws[0] ? (ws[1] ? `${ws[0].weight - ws[1].weight >= 0 ? '+' : '−'}${nf0.format(Math.abs(ws[0].weight - ws[1].weight))} g seit ${fmtDM(ws[1].ts)}` : when(ws[0])) : 'noch keine Messung'),
+    tile('Grösse', lh ? fmtCm(lh.height) : '–', lh ? 'cm' : '', lh ? when(lh) : 'noch keine Messung'),
+  ];
+  $('tiles').replaceChildren(...tiles);
+  document.querySelectorAll('[data-range]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.range === (+S.prefs.range || 0))));
+
+  const days = buildDays(list), x0 = days[0].start, x1 = addDays(days[days.length - 1].start, 1);
+  const inRange = list.filter(e => e.ts >= x0 && e.ts < x1).reverse();           // älteste zuerst
+  const byDay = new Map();
+  for (const e of inRange) { const k = dayKey(e.ts); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(e); }
+  const count = f => days.map(d => (byDay.get(d.key) || []).filter(f).length);
+  const L = count(e => e.left), R = count(e => e.right), U = count(e => e.urine), ST = count(e => e.stool);
+  const times = (d, f, tag) => (byDay.get(d.key) || []).filter(f).map(e => fmtTime(e.ts) + (tag ? ' ' + tag(e) : '')).join(', ') || '–';
+  const rev = [...days].reverse();
+  const sleepOf = d => periods.reduce((sum, p) => sum + overlap(p, d.start, d.end), 0);
+  const SL = days.map(d => sleepOf(d) / 36e5);
+
+  chartCard('ch-rhythm', {
+    wide: true, title: 'Tagesrhythmus',
+    sub: `Jede Markierung ist ein Eintrag, von 0 bis 24 Uhr. Oben Trinken, unten Ausscheidung, die Balken zeigen Schlaf.${days.length > 30 ? ' Gezeigt sind die letzten 30 Tage.' : ''}`,
+    legend: [{ color: '--c-left', label: 'Trinken links', shape: 'ci' }, { color: '--c-right', label: 'Trinken rechts', shape: 'ci' }, { color: '--c-urine', label: 'Urin' }, { color: '--c-stool', label: 'Stuhl', shape: 'di' }, { color: '--c-sleep', label: 'Schlaf', shape: 'bar' }, { label: 'Nacht, 21 bis 6 Uhr', shape: 'nt' }],
+    draw: p => drawRhythm(p, days, byDay, periods),
+    table: () => ({ head: ['Tag', 'Trinken', 'Urin', 'Stuhl', 'Schlaf'], rows: rev.slice(0, 30).filter(d => byDay.has(d.key) || sleepOf(d)).map(d => [d.long, times(d, e => e.left || e.right, e => (e.left ? 'L' : '') + (e.right ? 'R' : '')), times(d, e => e.urine), times(d, e => e.stool), periods.filter(p => overlap(p, d.start, d.end)).map(p => `${fmtTime(Math.max(p.start, d.start))} bis ${p.end >= d.end ? '24:00' : fmtTime(p.end)}`).join(', ') || '–']) }),
+  });
+  chartCard('ch-feed', {
+    title: 'Trinken pro Tag', sub: 'Anzahl Einträge je Seite. Wer beide Seiten wählt, zählt links und rechts.',
+    legend: [{ color: '--c-left', label: 'Links' }, { color: '--c-right', label: 'Rechts' }],
+    draw: p => drawCols(p, days, { vals: L, color: '--c-left', label: 'Links' }, { vals: R, color: '--c-right', label: 'Rechts' }, { aria: 'Trinken pro Tag, links und rechts' }),
+    table: () => ({ head: ['Tag', 'Links', 'Rechts'], num: [1, 2], rows: rev.map((d, i) => [d.long, L[days.length - 1 - i], R[days.length - 1 - i]]) }),
+  });
+  chartCard('ch-diaper', {
+    title: 'Ausscheidung pro Tag', sub: 'Anzahl Einträge mit Urin und mit Stuhl.',
+    legend: [{ color: '--c-urine', label: 'Urin' }, { color: '--c-stool', label: 'Stuhl' }],
+    draw: p => drawCols(p, days, { vals: U, color: '--c-urine', label: 'Urin' }, { vals: ST, color: '--c-stool', label: 'Stuhl' }, { aria: 'Ausscheidung pro Tag, Urin und Stuhl' }),
+    table: () => ({ head: ['Tag', 'Urin', 'Stuhl'], num: [1, 2], rows: rev.map((d, i) => [d.long, U[days.length - 1 - i], ST[days.length - 1 - i]]) }),
+  });
+  chartCard('ch-sleep', {
+    title: 'Schlaf pro Tag', sub: 'Stunden von «Eingeschlafen» bis zum nächsten «Aufgewacht», je Kalendertag.',
+    draw: p => drawCols(p, days, { vals: SL, color: '--c-sleep', label: 'Schlaf' }, null, { aria: 'Schlaf pro Tag in Stunden', fmt: v => dur(v * 36e5), short: v => `${nf1.format(v)} h` }),
+    table: () => ({ head: ['Tag', 'Schlaf'], num: [1], rows: rev.map((d, i) => [d.long, SL[days.length - 1 - i] ? dur(SL[days.length - 1 - i] * 36e5) : '–']) }),
+  });
+  const series = (key, id, o) => {
+    const pts = inRange.filter(e => e[key] != null).map(e => ({ ts: e.ts, v: e[key] }));
+    chartCard(id, {
+      title: o.title, sub: o.sub,
+      draw: p => drawLine(p, pts, { x0, x1, fmt: o.fmt, name: o.title, aria: `${o.title} im Verlauf. Mit den Pfeiltasten durch die Messungen gehen.`, empty: o.empty, band: o.band, bandLabel: o.bandLabel, minStep: o.minStep }),
+      table: () => ({ head: ['Tag', 'Zeit', o.title], num: [2], rows: [...pts].reverse().map(p => [fmtDay(p.ts), fmtTime(p.ts), o.fmt(p.v)]) }),
+    });
+  };
+  series('weight', 'ch-weight', { title: 'Gewicht', sub: 'Jede Messung in Gramm.', fmt: v => `${nf0.format(v)} g`, empty: 'In diesem Zeitraum wurde noch kein Gewicht eingetragen.', minStep: 50 });
+  series('temp', 'ch-temp', { title: 'Temperatur', sub: 'Jede Messung in °C.', fmt: v => `${nf1.format(v)} °C`, empty: 'In diesem Zeitraum wurde noch keine Temperatur eingetragen.', band: [36.5, 37.5], bandLabel: 'Üblicher Bereich 36.5 bis 37.5 °C', minStep: 0.5 });
+  series('height', 'ch-height', { title: 'Grösse', sub: 'Jede Messung in Zentimetern.', fmt: v => `${fmtCm(v)} cm`, empty: 'In diesem Zeitraum wurde noch keine Grösse eingetragen.', minStep: 1 });
+}
+
+/* ---------- Beispieldaten ---------- */
+function makeDemo() {
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const out = [], now = Date.now(), today = startOfDay(now), N = 10, weights = { 0: 3420, 2: 3240, 4: 3290, 7: 3410, 9: 3530 };
+  const blank = ts => ({ id: 'demo-' + out.length, ts, created: ts, updated: ts, deleted: false, left: false, right: false, urine: false, stool: false, sleep: null, temp: null, weight: null, height: null, note: '' });
+  let side = 0;
+  for (let i = N - 1; i >= 0; i--) {
+    const d0 = addDays(today, -i), idx = N - 1 - i;
+    for (let t = d0 + (20 + rnd() * 60) * 6e4, gap; t < d0 + DAY && t < now; t += gap) {
+      gap = (130 + rnd() * 90) * 6e4;
+      const e = blank(Math.round(t));
+      if (rnd() < .85) {                                   // Schlaf zwischen zwei Mahlzeiten
+        const a = t + (25 + rnd() * 15) * 6e4, z = t + gap - (5 + rnd() * 10) * 6e4;
+        if (a < now) { const x = blank(Math.round(a)); x.sleep = 'start'; out.push(x); }
+        if (z < now) { const x = blank(Math.round(z)); x.sleep = 'end'; out.push(x); }
+      }
+      if (rnd() < .22) e.left = e.right = true; else { e[side ? 'right' : 'left'] = true; side ^= 1; }
+      if (rnd() < .6) e.urine = true;
+      if (rnd() < .26) e.stool = true;
+      out.push(e);
+    }
+    const tm = d0 + (8 * 60 + rnd() * 40) * 6e4;
+    if (tm < now) {
+      const e = blank(Math.round(tm));
+      e.temp = +(36.6 + rnd() * .7).toFixed(1);
+      if (weights[idx]) e.weight = weights[idx];
+      if (idx === 0) e.height = 50;
+      if (idx === 9) e.height = 51;
+      if (idx === 3) e.note = 'Hebammenbesuch, alles in Ordnung';
+      out.push(e);
+    }
+  }
+  return out.sort((a, b) => b.ts - a.ts);
+}
+function setDemo(on) {
+  S.demo = on;
+  if (on) DEMO = makeDemo();
+  document.body.classList.toggle('demo', on);
+  $('demo-banner').hidden = !on;
+  render();
+}
+
+/* ---------- Export, Import, Einstellungen ---------- */
+function exportRows() { return [...realList()].reverse(); }
+function toCSV() {
+  const q = t => `"${String(t).replace(/"/g, '""')}"`;
+  const head = ['Datum', 'Uhrzeit', 'Trinken links', 'Trinken rechts', 'Urin', 'Stuhl', 'Schlaf', 'Temperatur (°C)', 'Gewicht (g)', 'Grösse (cm)', 'Bemerkung'];
+  const rows = exportRows().map(e => [dayKey(e.ts), fmtTime(e.ts), +e.left, +e.right, +e.urine, +e.stool, e.sleep === 'start' ? 'eingeschlafen' : e.sleep === 'end' ? 'aufgewacht' : '', e.temp ?? '', e.weight ?? '', e.height ?? '', e.note ? q(e.note) : ''].join(';'));
+  return '\ufeff' + [head.join(';'), ...rows].join('\r\n') + '\r\n';
+}
+function toJSON() {
+  return JSON.stringify({ app: 'babytagebuch', version: 1, exported: new Date().toISOString(), baby: { name: S.baby.name, birth: S.baby.birth },
+    entries: exportRows().map(e => ({ id: e.id, time: new Date(e.ts).toISOString(), ts: e.ts, created: e.created, updated: e.updated, left: e.left, right: e.right, urine: e.urine, stool: e.stool, sleep: e.sleep, temp: e.temp, weight: e.weight, height: e.height, note: e.note })) }, null, 2);
+}
+let downloads = null;
+async function initDownloads() {
+  if (!window.claude || typeof window.claude.use !== 'function') return;
+  try { downloads = await window.claude.use('downloads'); } catch {}
+  if (downloads) { $('dl-csv').hidden = $('dl-json').hidden = false; }
+}
+async function download(kind) {
+  if (!realList().length) return toast('Es gibt noch keine Einträge zum Exportieren.');
+  try {
+    await downloads.save({ filename: `babytagebuch-${dayKey(Date.now())}.${kind}`, data: kind === 'csv' ? toCSV() : toJSON() });
+    toast(`${kind.toUpperCase()}-Datei wurde übergeben.`);
+  } catch (err) {
+    if (err && err.code === 'declined') return;
+    toast('Der Download hat hier nicht geklappt. Nutze «kopieren» und füge den Text in eine Datei ein.');
+  }
+}
+async function copyOut(kind) {
+  if (!realList().length) return toast('Es gibt noch keine Einträge zum Exportieren.');
+  const text = kind === 'csv' ? toCSV().slice(1) : toJSON();
+  try { await navigator.clipboard.writeText(text); toast(`${kind.toUpperCase()} ist in der Zwischenablage.`); }
+  catch { const ta = $('export-fallback'); ta.hidden = false; ta.value = text; ta.focus(); ta.select(); toast('Kopieren war nicht möglich. Der Text steht unten zum Markieren bereit.'); }
+}
+function importFile(file) {
+  const rd = new FileReader();
+  rd.onerror = () => toast('Die Datei konnte nicht gelesen werden.');
+  rd.onload = () => {
+    try {
+      const d = JSON.parse(String(rd.result));
+      const arr = Array.isArray(d) ? d : d.entries;
+      if (!Array.isArray(arr)) throw 0;
+      const add = [];
+      for (const r of arr) {
+        if (!r || typeof r !== 'object') continue;
+        const ts = isFinite(+r.ts) ? +r.ts : Date.parse(r.time);
+        if (!isFinite(ts)) continue;
+        const id = typeof r.id === 'string' && /^[A-Za-z0-9_-]{1,60}$/.test(r.id) ? r.id : newId();
+        const e = clean({ ...r, ts }, id);
+        if (!hasData(e)) continue;
+        const cur = S.entries.get(id);
+        if (!cur) { e.updated = e.updated || Date.now(); add.push(e); }
+      }
+      if (d.baby && !S.baby.name && !S.baby.birth) { S.baby = { name: String(d.baby.name || '').slice(0, 40), birth: /^\d{4}-\d{2}-\d{2}$/.test(d.baby.birth) ? d.baby.birth : '', updated: Date.now() }; S.babyPending = true; fillSettings(); }
+      if (S.demo && add.length) setDemo(false);
+      putEntries(add);
+      toast(add.length ? `${add.length} Einträge eingelesen.` : 'Die Datei enthält keine neuen Einträge.');
+    } catch { toast('Das ist keine Sicherung aus dem Babytagebuch. Bitte eine exportierte JSON-Datei wählen.'); }
+  };
+  rd.readAsText(file);
+}
+function fillSettings() {
+  $('b-name').value = S.baby.name; $('b-birth').value = S.baby.birth; $('b-birth').max = dayKey(Date.now());
+  $('p-entry').checked = !!S.prefs.onEntry; $('p-remind').value = String(+S.prefs.remind || 0); $('p-sound').checked = !!S.prefs.sound;
+  systemInfo();
+}
+function systemInfo() {
+  const btn = $('p-system'), info = $('p-system-info');
+  const perm = 'Notification' in window ? Notification.permission : 'none';
+  btn.hidden = perm !== 'default';
+  info.textContent = perm === 'granted' ? 'Systembenachrichtigungen sind erlaubt.'
+    : perm === 'default' ? 'Damit erscheinen Hinweise auch, wenn das Tagebuch in einem anderen Tab offen ist.'
+    : 'Systembenachrichtigungen sind in dieser Ansicht nicht möglich. Hinweise erscheinen im Tagebuch, solange es geöffnet ist.';
+}
+function renderData() {
+  const n = realList().length;
+  $('export-info').textContent = n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} bereit zum Export.` : 'Noch keine Einträge vorhanden.';
+  setSyncPill();
+}
+
+/* ---------- Rendern und Start ---------- */
+let raf = 0;
+function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); }
+function renderNow() {
+  renderHints(); checkReminder();
+  if (S.view === 'erfassen') renderRecent();
+  else if (S.view === 'uebersicht') renderDash();
+  else if (S.view === 'verlauf') renderHistory();
+  else renderData();
+  setSyncPill();
+}
+function route() {
+  const v = (location.hash || '').slice(1);
+  S.view = VIEWS.includes(v) ? v : 'erfassen';
+  for (const name of VIEWS) $('view-' + name).hidden = name !== S.view;
+  document.querySelectorAll('.tabs a').forEach(a => a.dataset.v === S.view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  hideTip();
+  renderNow();
+}
+function snapshotState() {
+  return { tog: S.tog, sleep: S.sleep, editId: S.editId, timeEdited: S.timeEdited, prevTime: S.prevTime, tables: [...S.tables], demo: S.demo,
+    f: { date: $('f-date').value, time: $('f-time').value, temp: $('f-temp').value, weight: $('f-weight').value, height: $('f-height').value, note: $('f-note').value } };
+}
+function start(data) {
+  data = data || {};
+  loadLocal();
+  if (data.f) {
+    Object.assign(S.tog, data.tog || {});
+    S.sleep = data.sleep === 'start' || data.sleep === 'end' ? data.sleep : null;
+    S.editId = data.editId && S.entries.has(data.editId) ? data.editId : null;
+    S.timeEdited = !!data.timeEdited;
+    S.prevTime = S.editId && data.prevTime ? data.prevTime : null;
+    for (const k of ['temp', 'weight', 'height', 'note']) $('f-' + k).value = data.f[k] || '';
+    if (S.timeEdited) { $('f-date').value = data.f.date || ''; $('f-time').value = data.f.time || ''; }
+    S.tables = new Set(data.tables || []);
+  }
+  setClock();
+  fillSettings();
+
+  for (const k of ['left', 'right', 'urine', 'stool']) $('t-' + k).addEventListener('click', () => { S.tog[k] = !S.tog[k]; updateForm(); });
+  for (const k of ['start', 'end']) $('t-sleep-' + k).addEventListener('click', () => { S.sleep = S.sleep === k ? null : k; updateForm(); });
+  for (const k of ['temp', 'weight', 'height', 'note']) $('f-' + k).addEventListener('input', updateForm);
+  for (const k of ['date', 'time']) $('f-' + k).addEventListener('input', () => { S.timeEdited = true; updateForm(); });
+  $('t-now').addEventListener('click', () => { S.timeEdited = false; setClock(); updateForm(); });
+  $('entry-form').addEventListener('submit', ev => { ev.preventDefault(); saveEntry(); });
+  $('cancel-edit').addEventListener('click', resetForm);
+  $('delete-edit').addEventListener('click', () => S.editId && deleteEntry(S.editId));
+
+  document.querySelectorAll('[data-range]').forEach(b => b.addEventListener('click', () => { S.prefs.range = +b.dataset.range; saveLocal(); renderDash(); }));
+  document.querySelectorAll('[data-demo-on]').forEach(b => b.addEventListener('click', () => setDemo(true)));
+  $('demo-off').addEventListener('click', () => setDemo(false));
+
+  $('dl-csv').addEventListener('click', () => download('csv'));
+  $('dl-json').addEventListener('click', () => download('json'));
+  $('cp-csv').addEventListener('click', () => copyOut('csv'));
+  $('cp-json').addEventListener('click', () => copyOut('json'));
+  $('import-file').addEventListener('change', ev => { const f = ev.target.files && ev.target.files[0]; if (f) importFile(f); ev.target.value = ''; });
+  const babyChange = () => { S.baby = { name: $('b-name').value.trim().slice(0, 40), birth: $('b-birth').value, updated: Date.now() }; S.babyPending = true; saveLocal(); flush(); render(); };
+  $('b-name').addEventListener('change', babyChange);
+  $('b-birth').addEventListener('change', babyChange);
+  $('p-entry').addEventListener('change', ev => { S.prefs.onEntry = ev.target.checked; saveLocal(); });
+  $('p-remind').addEventListener('change', ev => { S.prefs.remind = +ev.target.value; S.remindedFor = 0; saveLocal(); checkReminder(); });
+  $('p-sound').addEventListener('change', ev => { S.prefs.sound = ev.target.checked; saveLocal(); if (ev.target.checked) { unlockAudio(); chime(); } });
+  $('p-system').addEventListener('click', () => { try { const r = Notification.requestPermission(systemInfo); if (r && r.then) r.then(systemInfo, systemInfo); } catch { systemInfo(); } });
+  addEventListener('pointerdown', () => { if (S.prefs.sound) unlockAudio(); }, true);
+
+  addEventListener('hashchange', route);
+  addEventListener('online', flush);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { setClock(); render(); flush(); } });
+  setInterval(() => { setClock(); if (!S.editId) updateForm(); render(); }, 30000);
+  if ('ResizeObserver' in window) { let w = 0; new ResizeObserver(en => { const nw = Math.round(en[0].contentRect.width); if (nw !== w) { w = nw; if (S.view === 'uebersicht') render(); } }).observe($('charts')); }
+  window.claude?.hot?.snapshot?.(snapshotState);
+
+  updateForm();
+  if (data.demo) setDemo(true);
+  route();
+  initSync();
+  initDownloads();
+}
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
