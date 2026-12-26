@@ -305,6 +305,19 @@ function readForm() {
     if (!isFinite(ts)) err.time = 'Bitte Datum und Uhrzeit vollständig angeben.';
     else if (ts > Date.now() + 5 * 6e4) err.time = 'Diese Zeit liegt in der Zukunft. Bitte korrigieren.';
   }
+  // Ein Kind schrumpft nicht: die Grösse darf nicht unter der Messung davor liegen
+  // und, bei einem nachgetragenen Eintrag, nicht über der Messung danach.
+  if (v.height !== null && !err.height && isFinite(ts)) {
+    let prev = null, next = null;
+    for (const e of realList()) {                     // neueste zuerst
+      if (e.height == null || e.id === S.editId) continue;
+      if (e.ts <= ts) { prev = e; break; }
+      next = e;
+    }
+    const when = e => `${fmtCm(e.height)} cm, ${relDay(e.ts)} ${fmtTime(e.ts)}`;
+    if (prev && v.height < prev.height) err.height = `Die Grösse kann nicht kleiner sein als die vorherige Messung (${when(prev)}).`;
+    else if (next && v.height > next.height) err.height = `Die Grösse kann nicht grösser sein als die Messung danach (${when(next)}).`;
+  }
   const any = v.left || v.right || v.urine || v.stool || !!v.sleep || v.temp !== null || v.weight !== null || v.height !== null || !!v.note;
   return { v, err, any, ts, ok: any && !Object.keys(err).length };
 }
