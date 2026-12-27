@@ -30,6 +30,7 @@
       <a href="#uebersicht" data-v="uebersicht">Übersicht</a>
       <a href="#verlauf" data-v="verlauf">Verlauf</a>
       <a href="#tagebuch" data-v="tagebuch">Tagebuch</a>
+      <a href="#tools" data-v="tools">Tools</a>
       <a href="#daten" data-v="daten">Daten</a>
     </nav>
   </div>
@@ -158,6 +159,26 @@
   <!-- Tagebuch: nur Einträge mit Bemerkung -->
   <section class="view" id="view-tagebuch" aria-label="Tagebuch" hidden>
     <div id="journal" class="view"></div>
+  </section>
+
+  <!-- Tools -->
+  <section class="view" id="view-tools" aria-label="Tools" hidden>
+    <div class="cols">
+      <div class="card" id="breath">
+        <h2>Atmungszähler</h2>
+        <p class="text muted">Zählt die Atmungen während 60 Sekunden. Nach dem Start bleiben 3 Sekunden Vorlauf, dann tippst du bei jeder Atmung einmal auf den Knopf. Das Ergebnis wird als Bemerkung gespeichert.</p>
+        <div class="br-read">
+          <div class="br-stat"><span class="br-lab">Timer</span><span class="br-val" id="br-timer">−3 s</span></div>
+          <div class="br-stat"><span class="br-lab">Atmungen</span><span class="br-val" id="br-count">0</span></div>
+        </div>
+        <div class="br-bar" aria-hidden="true"><i id="br-fill"></i></div>
+        <button class="btn br-btn" type="button" id="br-btn">Start</button>
+        <div class="br-foot">
+          <span class="small muted" id="br-status" role="status" aria-live="polite"></span>
+          <button class="btn sm ghost" type="button" id="br-cancel" hidden>Abbrechen</button>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- Daten -->

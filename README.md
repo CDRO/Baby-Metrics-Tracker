@@ -11,7 +11,9 @@ of these data points, none of them mandatory:
 
 The app shows a dashboard (daily rhythm, feeds, diapers, sleep, weight, temperature,
 height), a history of all entries, a diary ("Tagebuch") that lists only the entries with a
-note, and exports CSV or JSON. The interface is in German.
+note, and exports CSV or JSON. A "Tools" tab holds small helpers; the first is a breath
+counter that counts taps for 60 seconds and saves the result as a note. The interface is
+in German.
 
 ## How it is built
 

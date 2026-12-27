@@ -3,7 +3,7 @@
 const LS_KEY = 'babytagebuch.v1';
 const QUIET_FROM = 6, QUIET_TO = 21;           // Hinweise nur 06:00–21:00
 const DAY = 864e5;
-const VIEWS = ['erfassen', 'uebersicht', 'verlauf', 'tagebuch', 'daten'];
+const VIEWS = ['erfassen', 'uebersicht', 'verlauf', 'tagebuch', 'tools', 'daten'];
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const WDL = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -490,6 +490,75 @@ function renderJournal() {
   box.replaceChildren(...out);
 }
 
+/* ---------- Tools: Atmungszähler ----------
+   Start -> 3 Sekunden Vorlauf (Timer −3 … 0, Knopf gesperrt) -> 60 Sekunden zählen (jeder Druck +1)
+   -> Ergebnis wird als Bemerkung mit der aktuellen Zeit gespeichert. */
+const BR_LEAD = 3000, BR_LEN = 60000, BR_LOCK = 2000;
+const Breath = { phase: 'idle', t0: 0, count: 0, tick: 0, shown: false };   // phase: idle | lead | count | done
+const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
+const setText = (id, text) => { const el = $(id); if (el.textContent !== text) el.textContent = text; };
+
+function initBreath() {
+  $('br-btn').addEventListener('click', breathPress);
+  $('br-cancel').addEventListener('click', () => breathStop('Abgebrochen. Es wurde nichts gespeichert.'));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) breathStop('Abgebrochen, weil das Tagebuch im Hintergrund war. Es wurde nichts gespeichert.'); });
+  renderBreath();
+}
+function breathPress() {
+  if (Breath.phase === 'count') { Breath.count++; buzz(8); return renderBreath(); }
+  if (Breath.phase !== 'idle') return;
+  Breath.phase = 'lead'; Breath.count = 0; Breath.shown = false;
+  Breath.t0 = performance.now() + BR_LEAD;
+  Breath.tick = setInterval(breathTick, 100);
+  setText('br-status', '');
+  renderBreath();
+}
+function breathTick() {
+  const t = performance.now() - Breath.t0;
+  if (Breath.phase === 'lead' && t >= 0) { Breath.phase = 'count'; buzz(60); setText('br-status', 'Los: bei jeder Atmung tippen.'); }
+  if (Breath.phase === 'count' && t >= BR_LEN) return breathFinish();
+  renderBreath();
+}
+function breathFinish() {
+  clearInterval(Breath.tick);
+  Breath.phase = 'done'; Breath.shown = true;
+  buzz([90, 70, 90]);
+  if (S.prefs.sound) chime();
+  const n = Breath.count;
+  if (n > 0) {
+    const now = Date.now();
+    const e = { id: newId(), ts: now, created: now, updated: now, deleted: false, left: false, right: false, urine: false, stool: false,
+      sleep: null, temp: null, weight: null, height: null, note: `${n} Atmungen in 60 Sekunden` };
+    if (S.demo) setDemo(false);
+    putEntries([e]);
+    setText('br-status', `${e.note} – um ${fmtTime(now)} als Bemerkung gespeichert.`);
+    toast(`Gespeichert: ${e.note}`, 'Rückgängig', () => { putEntries([{ ...e, deleted: true, updated: Date.now() }]); setText('br-status', 'Der Eintrag wurde wieder entfernt.'); });
+    if (S.prefs.onEntry) notify('Eintrag gespeichert', `${fmtTime(now)} · ${e.note}`);
+  } else setText('br-status', 'Keine Atmung gezählt. Es wurde nichts gespeichert.');
+  // Kurz gesperrt lassen, damit ein letzter Druck nach Ablauf nicht gleich die nächste Messung startet.
+  Breath.tick = setTimeout(() => { Breath.phase = 'idle'; renderBreath(); }, BR_LOCK);
+  renderBreath();
+}
+function breathStop(message) {
+  if (Breath.phase === 'idle') return;
+  const running = Breath.phase === 'lead' || Breath.phase === 'count';
+  clearInterval(Breath.tick); clearTimeout(Breath.tick);
+  Breath.phase = 'idle';
+  if (running) { Breath.count = 0; Breath.shown = false; setText('br-status', message); }
+  renderBreath();
+}
+function renderBreath() {
+  const ph = Breath.phase, t = performance.now() - Breath.t0;
+  const secs = ph === 'lead' ? -Math.min(BR_LEAD / 1000, Math.ceil(-t / 1000)) : ph === 'count' ? Math.min(BR_LEN / 1000, Math.floor(t / 1000)) : Breath.shown ? BR_LEN / 1000 : -BR_LEAD / 1000;
+  setText('br-timer', `${secs < 0 ? '−' + -secs : secs} s`);
+  setText('br-count', String(Breath.count));
+  $('br-fill').style.width = (ph === 'count' ? Math.min(100, t / BR_LEN * 100) : Breath.shown ? 100 : 0).toFixed(1) + '%';
+  const btn = $('br-btn');
+  btn.disabled = ph === 'lead' || ph === 'done';
+  setText('br-btn', ph === 'lead' ? 'Gleich geht es los …' : ph === 'count' ? '+1 Atmung' : ph === 'done' ? 'Fertig' : Breath.shown ? 'Neu starten' : 'Start');
+  $('br-cancel').hidden = !(ph === 'lead' || ph === 'count');
+}
+
 /* ---------- Übersicht ---------- */
 function showTip(x, y, title, rows) {
   const t = $('tip');
@@ -872,6 +941,7 @@ function renderNow() {
   else if (S.view === 'uebersicht') renderDash();
   else if (S.view === 'verlauf') renderHistory();
   else if (S.view === 'tagebuch') renderJournal();
+  else if (S.view === 'tools') renderBreath();
   else renderData();
   setSyncPill();
 }
@@ -881,11 +951,13 @@ function route() {
   for (const name of VIEWS) $('view-' + name).hidden = name !== S.view;
   document.querySelectorAll('.tabs a').forEach(a => a.dataset.v === S.view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   hideTip();
+  if (S.view !== 'tools') breathStop('');
   renderNow();
 }
 function start() {
   loadLocal();
   setClock();
+  initBreath();
   fillSettings();
 
   for (const k of ['left', 'right', 'urine', 'stool']) $('t-' + k).addEventListener('click', () => { S.tog[k] = !S.tog[k]; updateForm(); });
