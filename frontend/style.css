@@ -2,7 +2,7 @@
   /* Layout: sticky header with four tabs; one column on phones, two columns from 900px.
      Look: soft lilac morning sky, rounded cards, violet accent. Each data point keeps one fixed chart color. */
   --bg:#f0f1fb; --card:#ffffff; --card-2:#f5f5fd; --ink:#23264a; --ink-2:#5b6088; --line:#dfe1f1;
-  --accent:#5a45d6; --accent-ink:#ffffff; --accent-soft:#ebe8fc; --accent-text:#4635b5;
+  --accent:#5a45d6; --accent-ink:#ffffff; --accent-soft:#ebe8fc; --accent-text:#4635b5; --mark-hi:#b57a00; --mark-imp:#c62f30;
   --c-left:#257de0; --c-right:#f47230; --c-urine:#00b894; --c-stool:#f2a600; --c-measure:#6a4ce2; --c-sleep:#6a4ce2;
   --grid:#e8e9f4; --axis:#c3c6dd; --night:rgba(35,38,74,.055);
   --warn:#fbb315; --crit:#dc3c3d; --good:#0aac23;
@@ -14,7 +14,7 @@
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#111327; --card:#1c1f3a; --card-2:#242849; --ink:#eceefb; --ink-2:#a4a9cf; --line:#31355f;
-    --accent:#9887ef; --accent-ink:#15172e; --accent-soft:#2c2c60; --accent-text:#bdb3fb;
+    --accent:#9887ef; --accent-ink:#15172e; --accent-soft:#2c2c60; --accent-text:#bdb3fb; --mark-hi:#f2b632; --mark-imp:#ff8585;
     --c-left:#338ced; --c-right:#e76624; --c-urine:#00a888; --c-stool:#d28e05; --c-measure:#9887ef; --c-sleep:#9887ef;
     --grid:#2a2e52; --axis:#474c7a; --night:rgba(0,0,0,.24);
     --shadow:none; color-scheme:dark;
@@ -22,7 +22,7 @@
 }
 :root[data-theme="dark"]{
   --bg:#111327; --card:#1c1f3a; --card-2:#242849; --ink:#eceefb; --ink-2:#a4a9cf; --line:#31355f;
-  --accent:#9887ef; --accent-ink:#15172e; --accent-soft:#2c2c60; --accent-text:#bdb3fb;
+  --accent:#9887ef; --accent-ink:#15172e; --accent-soft:#2c2c60; --accent-text:#bdb3fb; --mark-hi:#f2b632; --mark-imp:#ff8585;
   --c-left:#338ced; --c-right:#e76624; --c-urine:#00a888; --c-stool:#d28e05; --c-measure:#9887ef; --c-sleep:#9887ef;
   --grid:#2a2e52; --axis:#474c7a; --night:rgba(0,0,0,.24);
   --shadow:none; color-scheme:dark;
@@ -150,6 +150,19 @@ textarea.inp{width:100%;resize:vertical;min-height:46px}
 .journal-sum{margin:0 2px}
 @media (max-width:480px){.tabs{gap:0}.tabs a{flex:1 1 auto;font-size:.8rem;padding-inline:3px}}
 @media (max-width:350px){.tabs a{font-size:.72rem;padding-inline:1px}}
+/* Markierung einer Bemerkung: Highlight oder Wichtig. Die Farbe trägt das Symbol, der Text bleibt in Schriftfarbe. */
+.marks{margin-left:auto;display:flex;gap:6px}
+.markbtn{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:3px 10px;border:2px solid var(--line);border-radius:999px;background:var(--card-2);color:var(--ink-2);font:700 .82rem var(--font-body);white-space:nowrap}
+.markbtn:disabled{opacity:.5;cursor:not-allowed}
+@media (max-width:400px){.marks{gap:4px}.markbtn{padding-inline:7px;font-size:.78rem;gap:4px}}
+.markbtn svg,.mark svg{flex:none;color:var(--mc)}
+.highlight{--mc:var(--mark-hi)}
+.important{--mc:var(--mark-imp)}
+.markbtn[aria-pressed="true"]{border-color:var(--mc);background:color-mix(in srgb,var(--mc) 14%,var(--card));color:var(--ink)}
+.mark{align-self:flex-start;display:inline-flex;align-items:center;gap:5px;padding:2px 9px 2px 7px;border-radius:999px;background:color-mix(in srgb,var(--mc) 14%,var(--card));font-size:.8rem;font-weight:700;color:var(--ink);white-space:nowrap}
+.jfilter{display:flex;flex-wrap:wrap;gap:8px}
+.jfilter .chipbtn{display:inline-flex;align-items:center;gap:6px}
+.jfilter .chipbtn svg{color:var(--mc)}
 /* Tools: Atmungszähler */
 .br-read{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .br-stat{display:flex;flex-direction:column;gap:2px;padding:10px 14px;border-radius:16px;background:var(--card-2);border:1px solid var(--line)}

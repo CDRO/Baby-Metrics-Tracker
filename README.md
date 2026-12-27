@@ -7,11 +7,11 @@ of these data points, none of them mandatory:
 - urine, stool
 - fell asleep / woke up
 - temperature, weight, height
-- a note
+- a note, which can be marked as a highlight or as important
 
 The app shows a dashboard (daily rhythm, feeds, diapers, sleep, weight, temperature,
 height), a history of all entries, a diary ("Tagebuch") that lists only the entries with a
-note, and exports CSV or JSON. A "Tools" tab holds small helpers; the first is a breath
+note and can be filtered by mark, and exports CSV or JSON. A "Tools" tab holds small helpers; the first is a breath
 counter that counts taps for 60 seconds and saves the result as a note. The interface is
 in German.
 
@@ -111,10 +111,11 @@ An entry looks like this; times are milliseconds since 1970 (UTC):
 ```json
 { "id": "mjx3k2a1-4f9z0q", "ts": 1798275600000, "created": 1798275600000, "updated": 1798275600000,
   "deleted": false, "left": true, "right": false, "urine": true, "stool": false,
-  "sleep": null, "temp": 37.2, "weight": 3450, "height": null, "note": "" }
+  "sleep": null, "temp": 37.2, "weight": 3450, "height": null, "note": "", "mark": null }
 ```
 
-`sleep` is `"start"` (fell asleep), `"end"` (woke up) or `null`. Entries that fail
+`sleep` is `"start"` (fell asleep), `"end"` (woke up) or `null`. `mark` flags the note as
+`"highlight"` or `"important"`, or is `null`; it is dropped when the note is empty. Entries that fail
 validation are skipped and their ids come back in `rejected`.
 
 ## Working with the data

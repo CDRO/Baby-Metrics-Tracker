@@ -77,7 +77,7 @@ func post(t *testing.T, h http.Handler, body string) (*httptest.ResponseRecorder
 func TestSyncStoresAndReturnsEntries(t *testing.T) {
 	h, store := testHandler(t)
 	rec, res := post(t, h, `{"since":0,"entries":[
-		{"id":"a-1","ts":1798275600000,"created":1798275600000,"updated":1798275600000,"left":true,"urine":true,"temp":37.2,"weight":3450,"note":"ok"},
+		{"id":"a-1","ts":1798275600000,"created":1798275600000,"updated":1798275600000,"left":true,"urine":true,"temp":37.2,"weight":3450,"note":"ok","mark":"highlight"},
 		{"id":"a-2","ts":1798275700000,"updated":1798275700000,"sleep":"start"}]}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
@@ -85,7 +85,7 @@ func TestSyncStoresAndReturnsEntries(t *testing.T) {
 	if res.Rev != 2 || len(res.Entries) != 2 || res.Server != "test-instance" || len(res.Rejected) != 0 {
 		t.Fatalf("unexpected response: %+v", res)
 	}
-	if e := store.entries["a-1"]; !e.Left || !e.Urine || e.Temp == nil || *e.Temp != 37.2 || *e.Weight != 3450 || e.Note != "ok" {
+	if e := store.entries["a-1"]; !e.Left || !e.Urine || e.Temp == nil || *e.Temp != 37.2 || *e.Weight != 3450 || e.Note != "ok" || e.Mark == nil || *e.Mark != "highlight" {
 		t.Fatalf("entry not stored as sent: %+v", e)
 	}
 	if e := store.entries["a-2"]; e.Sleep == nil || *e.Sleep != "start" || e.Created != e.TS {
@@ -119,6 +119,7 @@ func TestBrokenEntriesAreRejectedOneByOne(t *testing.T) {
 		{"id":"frac","ts":1000.5,"updated":1000},
 		{"id":"bad id!","ts":1000,"updated":1000},
 		{"id":"nap","ts":1000,"updated":1000,"sleep":"maybe"},
+		{"id":"flag","ts":1000,"updated":1000,"note":"x","mark":"urgent"},
 		{"ts":1000,"updated":1000}]}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
@@ -126,7 +127,7 @@ func TestBrokenEntriesAreRejectedOneByOne(t *testing.T) {
 	if len(store.entries) != 1 || !store.entries["good"].Stool {
 		t.Fatalf("expected only the good entry, got %+v", store.entries)
 	}
-	want := map[string]bool{"hot": true, "frac": true, "bad id!": true, "nap": true}
+	want := map[string]bool{"hot": true, "frac": true, "bad id!": true, "nap": true, "flag": true}
 	if len(res.Rejected) != len(want) {
 		t.Fatalf("rejected = %v", res.Rejected)
 	}
@@ -134,6 +135,20 @@ func TestBrokenEntriesAreRejectedOneByOne(t *testing.T) {
 		if !want[id] {
 			t.Fatalf("unexpected rejected id %q in %v", id, res.Rejected)
 		}
+	}
+}
+
+func TestMarkNeedsANote(t *testing.T) {
+	h, store := testHandler(t)
+	post(t, h, `{"entries":[
+		{"id":"m1","ts":1000,"updated":1000,"note":"Arzt anrufen","mark":"important"},
+		{"id":"m2","ts":1000,"updated":1000,"urine":true,"mark":"highlight"},
+		{"id":"m3","ts":1000,"updated":1000,"note":"ohne","mark":""}]}`)
+	if m := store.entries["m1"].Mark; m == nil || *m != "important" {
+		t.Fatalf("mark not stored: %v", m)
+	}
+	if store.entries["m2"].Mark != nil || store.entries["m3"].Mark != nil {
+		t.Fatal("a mark without a note, or an empty mark, must be dropped")
 	}
 }
 

@@ -91,13 +91,13 @@ func (s *pgStore) Ping(ctx context.Context) error { return s.pool.Ping(ctx) }
 
 const upsertEntry = `
 INSERT INTO entries (id, ts_ms, feed_left, feed_right, urine, stool, sleep, temperature_c, weight_g, height_cm,
-                     note, created_ms, updated_ms, deleted, rev)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, nextval('sync_rev'))
+                     note, mark, created_ms, updated_ms, deleted, rev)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, nextval('sync_rev'))
 ON CONFLICT (id) DO UPDATE SET
     ts_ms = EXCLUDED.ts_ms, feed_left = EXCLUDED.feed_left, feed_right = EXCLUDED.feed_right,
     urine = EXCLUDED.urine, stool = EXCLUDED.stool, sleep = EXCLUDED.sleep,
     temperature_c = EXCLUDED.temperature_c, weight_g = EXCLUDED.weight_g, height_cm = EXCLUDED.height_cm,
-    note = EXCLUDED.note, updated_ms = EXCLUDED.updated_ms, deleted = EXCLUDED.deleted, rev = EXCLUDED.rev
+    note = EXCLUDED.note, mark = EXCLUDED.mark, updated_ms = EXCLUDED.updated_ms, deleted = EXCLUDED.deleted, rev = EXCLUDED.rev
 WHERE EXCLUDED.updated_ms > entries.updated_ms`
 
 const upsertBaby = `
@@ -107,7 +107,7 @@ WHERE EXCLUDED.updated_ms > settings.updated_ms`
 
 const selectChanged = `
 SELECT id, ts_ms, feed_left, feed_right, urine, stool, sleep, temperature_c, weight_g, height_cm,
-       note, created_ms, updated_ms, deleted, rev
+       note, mark, created_ms, updated_ms, deleted, rev
 FROM entries WHERE rev > $1 ORDER BY rev`
 
 func (s *pgStore) Sync(ctx context.Context, since int64, entries []Entry, baby *Baby) (int64, []Entry, *Baby, error) {
@@ -122,7 +122,7 @@ func (s *pgStore) Sync(ctx context.Context, since int64, entries []Entry, baby *
 		batch.Queue("SELECT pg_advisory_xact_lock($1)", int64(lockKey))
 		for _, e := range entries {
 			batch.Queue(upsertEntry, e.ID, e.TS, e.Left, e.Right, e.Urine, e.Stool, e.Sleep, e.Temp, e.Weight, e.Height,
-				e.Note, e.Created, e.Updated, e.Deleted)
+				e.Note, e.Mark, e.Created, e.Updated, e.Deleted)
 		}
 		if baby != nil {
 			value, err := json.Marshal(map[string]string{"name": baby.Name, "birth": baby.Birth})
@@ -147,7 +147,7 @@ func (s *pgStore) Sync(ctx context.Context, since int64, entries []Entry, baby *
 		var e Entry
 		var r int64
 		err := row.Scan(&e.ID, &e.TS, &e.Left, &e.Right, &e.Urine, &e.Stool, &e.Sleep, &e.Temp, &e.Weight, &e.Height,
-			&e.Note, &e.Created, &e.Updated, &e.Deleted, &r)
+			&e.Note, &e.Mark, &e.Created, &e.Updated, &e.Deleted, &r)
 		if r > rev {
 			rev = r
 		}

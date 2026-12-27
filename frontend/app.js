@@ -3,6 +3,7 @@
 const LS_KEY = 'babytagebuch.v1';
 const QUIET_FROM = 6, QUIET_TO = 21;           // Hinweise nur 06:00–21:00
 const DAY = 864e5;
+const MARKS = Object.assign(Object.create(null), { highlight: 'Highlight', important: 'Wichtig' });   // Markierung einer Bemerkung
 const VIEWS = ['erfassen', 'uebersicht', 'verlauf', 'tagebuch', 'tools', 'daten'];
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const WDL = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -70,6 +71,8 @@ const S = {
   demo: false,
   histDays: 14,
   journalDays: 30,
+  journalFilter: 'all',    // all | highlight | important
+  mark: null,              // Markierung im Formular: highlight | important | null
   tables: new Set(),
   localOk: true,
   remindedFor: 0,
@@ -87,6 +90,7 @@ function clean(r, id) {
     sleep: r.sleep === 'start' || r.sleep === 'end' ? r.sleep : null,
     temp: numOrNull(r.temp), weight: numOrNull(r.weight), height: numOrNull(r.height),
     note: typeof r.note === 'string' ? r.note.slice(0, 2000) : '',
+    mark: MARKS[r.mark] && typeof r.note === 'string' && r.note ? r.mark : null,   // nur eine Bemerkung kann markiert sein
   };
 }
 function loadLocal() {
@@ -261,7 +265,7 @@ function describe(e) {
   if (e.temp != null) a.push(`${nf1.format(e.temp)} °C`);
   if (e.weight != null) a.push(`${nf0.format(e.weight)} g`);
   if (e.height != null) a.push(`${fmtCm(e.height)} cm`);
-  if (e.note) a.push('Bemerkung');
+  if (e.note) a.push(e.mark === 'highlight' ? 'Bemerkung (Highlight)' : e.mark === 'important' ? 'Bemerkung (wichtig)' : 'Bemerkung');
   return a.join(', ');
 }
 function checkReminder() {
@@ -295,6 +299,7 @@ function inputTs() {
 function setTimeInputs(ts) { $('f-date').value = dayKey(ts); $('f-time').value = fmtTime(ts); }
 function readForm() {
   const v = { ...S.tog, sleep: S.sleep, temp: parseNum($('f-temp').value), weight: parseNum($('f-weight').value), height: parseNum($('f-height').value), note: $('f-note').value.trim() };
+  v.mark = v.note ? S.mark : null;
   const err = {};
   if (v.temp !== null && !(v.temp >= 30 && v.temp <= 45)) err.temp = 'Bitte eine Temperatur zwischen 30 und 45 °C eingeben, z. B. 37.2.';
   if (v.weight !== null && !(v.weight >= 300 && v.weight <= 30000)) err.weight = 'Bitte das Gewicht in Gramm eingeben, z. B. 3450.';
@@ -329,6 +334,8 @@ function updateForm() {
   }
   for (const k in S.tog) $('t-' + k).setAttribute('aria-pressed', String(S.tog[k]));
   for (const k of ['start', 'end']) $('t-sleep-' + k).setAttribute('aria-pressed', String(S.sleep === k));
+  if (!r.v.note) S.mark = null;                         // ohne Bemerkung gibt es nichts zu markieren
+  for (const k in MARKS) { const b = $('t-mark-' + k); b.disabled = !r.v.note; b.setAttribute('aria-pressed', String(S.mark === k)); }
   $('t-now').setAttribute('aria-pressed', String(!S.timeEdited));
   $('t-now').classList.toggle('cta', S.timeEdited);
   $('h-time').textContent = S.editId ? 'Zeit dieses Eintrags' : S.timeEdited ? 'Gewählte Zeit bleibt. Das Uhr-Symbol setzt auf jetzt.' : 'Läuft mit der aktuellen Zeit mit.';
@@ -342,7 +349,7 @@ function updateForm() {
 }
 function resetForm() {
   S.tog = { left: false, right: false, urine: false, stool: false };
-  S.sleep = null;
+  S.sleep = null; S.mark = null;
   if (S.editId && S.prevTime) {                       // nach dem Bearbeiten: Zeitwahl von vorher wiederherstellen
     S.timeEdited = S.prevTime.edited;
     if (S.timeEdited) { $('f-date').value = S.prevTime.date; $('f-time').value = S.prevTime.time; }
@@ -374,6 +381,7 @@ function startEdit(id) {
   S.editId = id; S.timeEdited = true;
   S.tog = { left: e.left, right: e.right, urine: e.urine, stool: e.stool };
   S.sleep = e.sleep || null;
+  S.mark = e.note && MARKS[e.mark] ? e.mark : null;
   setTimeInputs(e.ts);
   $('f-temp').value = e.temp != null ? e.temp.toFixed(1) : '';
   $('f-weight').value = e.weight != null ? String(e.weight) : '';
@@ -396,6 +404,14 @@ function deleteEntry(id) {
 /* ---------- Listen ---------- */
 const MOON = '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg>', SUN = '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" stroke="none"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5" fill="none"/></svg>';
 const PENCIL = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15l.7-3.2L12.2 3.3a1.4 1.4 0 0 1 2 0l.5.5a1.4 1.4 0 0 1 0 2L6.2 14.3 3 15z"/><path d="M11 4.5l2.5 2.5"/></svg>';
+const STAR = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>',
+  BANG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.3 4.6h2.6v7.6h-2.6zM12 15.6a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2z"/></svg>';
+function markBadge(mark) {
+  const s = h('span', { class: 'mark ' + mark });
+  s.innerHTML = mark === 'highlight' ? STAR : BANG;   // feste Symbole aus diesem Skript
+  s.append(MARKS[mark]);
+  return s;
+}
 function chip(text, color, icon) {
   const c = h('span', { class: 'chip' }, color && h('i', { style: `--c:var(${color})` }));
   if (icon) c.innerHTML = icon;                    // feste Symbole aus diesem Skript
@@ -416,7 +432,8 @@ function entryRow(e, withDay, journal) {
   let btn = null;
   if (!S.demo) { btn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Eintrag von ${relDay(e.ts)} ${fmtTime(e.ts)} bearbeiten`, title: 'Bearbeiten', onclick: () => startEdit(e.id) }); btn.innerHTML = PENCIL; }
   const chipRow = chips.length ? h('div', { class: 'chips' }, chips) : null, note = e.note ? h('p', { class: 'e-note', text: e.note }) : null;
-  return h('li', { class: journal ? 'entry journal' : 'entry' }, time, h('div', { class: 'e-body' }, journal ? note : chipRow, journal ? chipRow : note), btn);
+  const badge = e.note && MARKS[e.mark] ? markBadge(e.mark) : null;
+  return h('li', { class: journal ? 'entry journal' : 'entry' }, time, h('div', { class: 'e-body' }, journal ? null : chipRow, badge, note, journal ? chipRow : null), btn);
 }
 function lifeDay(ts) {
   if (!S.baby.birth || S.demo) return null;
@@ -467,8 +484,9 @@ function renderHistory() {
 
 /* ---------- Tagebuch: nur Einträge mit Bemerkung ---------- */
 function renderJournal() {
-  const box = $('journal'), list = viewList().filter(e => e.note);
-  if (!list.length) {
+  const box = $('journal'), all = viewList().filter(e => e.note);
+  const f = S.journalFilter, list = f === 'all' ? all : all.filter(e => e.mark === f);
+  if (!all.length) {
     box.replaceChildren(h('div', { class: 'card' }, h('h2', { text: 'Noch keine Bemerkungen' }),
       h('p', { class: 'text muted', text: 'Hier steht später jeder Eintrag, zu dem du eine Bemerkung geschrieben hast – zum Nachlesen, wie die ersten Wochen waren.' }),
       h('div', { class: 'btnrow' },
@@ -476,10 +494,23 @@ function renderJournal() {
         !S.demo && !realList().length && h('button', { class: 'btn sm ghost', type: 'button', text: 'Mit Beispieldaten ansehen', onclick: () => setDemo(true) }))));
     return;
   }
+  const fbtn = (key, label, icon) => {
+    const n = key === 'all' ? all.length : all.filter(e => e.mark === key).length;
+    const b = h('button', { class: 'chipbtn ' + key, type: 'button', 'aria-pressed': String(f === key), onclick: () => { S.journalFilter = key; S.journalDays = 30; renderJournal(); box.querySelector('.jfilter [aria-pressed="true"]')?.focus(); } });
+    if (icon) b.innerHTML = icon;
+    b.append(`${label} (${n})`);
+    return b;
+  };
+  const filter = h('div', { class: 'jfilter', role: 'group', 'aria-label': 'Bemerkungen filtern' }, fbtn('all', 'Alle'), fbtn('highlight', 'Highlights', STAR), fbtn('important', 'Wichtig', BANG));
+  if (!list.length) {
+    box.replaceChildren(filter, h('div', { class: 'card' }, h('h2', { text: f === 'highlight' ? 'Noch keine Highlights' : 'Noch nichts als wichtig markiert' }),
+      h('p', { class: 'text muted', text: `Markiere eine Bemerkung beim Erfassen als «${MARKS[f]}». Bei bestehenden Einträgen geht das über den Stift.` })));
+    return;
+  }
   const groups = new Map();
   for (const e of list) { const k = startOfDay(e.ts); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
   const keys = [...groups.keys()];
-  const out = [h('p', { class: 'small muted journal-sum', text: `${list.length} ${list.length === 1 ? 'Bemerkung' : 'Bemerkungen'} an ${keys.length} ${keys.length === 1 ? 'Tag' : 'Tagen'}` })];
+  const out = [filter, h('p', { class: 'small muted journal-sum', text: `${list.length} ${list.length === 1 ? 'Bemerkung' : 'Bemerkungen'} an ${keys.length} ${keys.length === 1 ? 'Tag' : 'Tagen'}` })];
   for (const k of keys.slice(0, S.journalDays)) {
     const ld = lifeDay(k);
     out.push(h('div', { class: 'card' },
@@ -528,7 +559,7 @@ function breathFinish() {
   if (n > 0) {
     const now = Date.now();
     const e = { id: newId(), ts: now, created: now, updated: now, deleted: false, left: false, right: false, urine: false, stool: false,
-      sleep: null, temp: null, weight: null, height: null, note: `${n} Atmungen in 60 Sekunden` };
+      sleep: null, temp: null, weight: null, height: null, note: `${n} Atmungen in 60 Sekunden`, mark: null };
     if (S.demo) setDemo(false);
     putEntries([e]);
     setText('br-status', `${e.note} – um ${fmtTime(now)} als Bemerkung gespeichert.`);
@@ -847,7 +878,7 @@ function makeDemo() {
       if (weights[idx]) e.weight = weights[idx];
       if (idx === 0) e.height = 50;
       if (idx === 9) e.height = 51;
-      if (demoNotes[idx]) e.note = demoNotes[idx];
+      if (demoNotes[idx]) { e.note = demoNotes[idx]; e.mark = { 3: 'important', 8: 'highlight' }[idx] || null; }
       out.push(e);
     }
   }
@@ -865,13 +896,13 @@ function setDemo(on) {
 function exportRows() { return [...realList()].reverse(); }
 function toCSV() {
   const q = t => `"${String(t).replace(/"/g, '""')}"`;
-  const head = ['Datum', 'Uhrzeit', 'Trinken links', 'Trinken rechts', 'Urin', 'Stuhl', 'Schlaf', 'Temperatur (°C)', 'Gewicht (g)', 'Grösse (cm)', 'Bemerkung'];
-  const rows = exportRows().map(e => [dayKey(e.ts), fmtTime(e.ts), +e.left, +e.right, +e.urine, +e.stool, e.sleep === 'start' ? 'eingeschlafen' : e.sleep === 'end' ? 'aufgewacht' : '', e.temp ?? '', e.weight ?? '', e.height ?? '', e.note ? q(e.note) : ''].join(';'));
+  const head = ['Datum', 'Uhrzeit', 'Trinken links', 'Trinken rechts', 'Urin', 'Stuhl', 'Schlaf', 'Temperatur (°C)', 'Gewicht (g)', 'Grösse (cm)', 'Bemerkung', 'Markierung'];
+  const rows = exportRows().map(e => [dayKey(e.ts), fmtTime(e.ts), +e.left, +e.right, +e.urine, +e.stool, e.sleep === 'start' ? 'eingeschlafen' : e.sleep === 'end' ? 'aufgewacht' : '', e.temp ?? '', e.weight ?? '', e.height ?? '', e.note ? q(e.note) : '', MARKS[e.mark] || ''].join(';'));
   return '\ufeff' + [head.join(';'), ...rows].join('\r\n') + '\r\n';
 }
 function toJSON() {
   return JSON.stringify({ app: 'babytagebuch', version: 1, exported: new Date().toISOString(), baby: { name: S.baby.name, birth: S.baby.birth },
-    entries: exportRows().map(e => ({ id: e.id, time: new Date(e.ts).toISOString(), ts: e.ts, created: e.created, updated: e.updated, left: e.left, right: e.right, urine: e.urine, stool: e.stool, sleep: e.sleep, temp: e.temp, weight: e.weight, height: e.height, note: e.note })) }, null, 2);
+    entries: exportRows().map(e => ({ id: e.id, time: new Date(e.ts).toISOString(), ts: e.ts, created: e.created, updated: e.updated, left: e.left, right: e.right, urine: e.urine, stool: e.stool, sleep: e.sleep, temp: e.temp, weight: e.weight, height: e.height, note: e.note, mark: e.mark || null })) }, null, 2);
 }
 function download(kind) {
   if (!realList().length) return toast('Es gibt noch keine Einträge zum Exportieren.');
@@ -962,6 +993,7 @@ function start() {
 
   for (const k of ['left', 'right', 'urine', 'stool']) $('t-' + k).addEventListener('click', () => { S.tog[k] = !S.tog[k]; updateForm(); });
   for (const k of ['start', 'end']) $('t-sleep-' + k).addEventListener('click', () => { S.sleep = S.sleep === k ? null : k; updateForm(); });
+  for (const k in MARKS) $('t-mark-' + k).addEventListener('click', () => { S.mark = S.mark === k ? null : k; updateForm(); });
   for (const k of ['temp', 'weight', 'height', 'note']) $('f-' + k).addEventListener('input', updateForm);
   for (const k of ['date', 'time']) $('f-' + k).addEventListener('input', () => { S.timeEdited = true; updateForm(); });
   $('t-now').addEventListener('click', () => { S.timeEdited = false; setClock(); updateForm(); });

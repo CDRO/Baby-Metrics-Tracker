@@ -31,6 +31,7 @@ type Entry struct {
 	Weight  *float64 `json:"weight"` // g
 	Height  *float64 `json:"height"` // cm
 	Note    string   `json:"note"`
+	Mark    *string  `json:"mark"` // marks the note: "highlight", "important" or null
 }
 
 // Baby holds the shared settings shown in the header.
@@ -100,6 +101,12 @@ func (e *Entry) validate() error {
 	}
 	if !utf8.ValidString(e.Note) || utf8.RuneCountInString(e.Note) > maxNoteRunes {
 		return errors.New("note too long")
+	}
+	if e.Mark != nil && (*e.Mark == "" || e.Note == "") {
+		e.Mark = nil // only a note can be marked
+	}
+	if e.Mark != nil && *e.Mark != "highlight" && *e.Mark != "important" {
+		return errors.New("mark must be highlight or important")
 	}
 	if e.Created == 0 {
 		e.Created = e.TS
